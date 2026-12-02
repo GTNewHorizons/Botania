@@ -1,16 +1,16 @@
 package vazkii.botania.client.integration.nei.recipe;
 
-import java.awt.Rectangle;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-
+import codechicken.lib.gui.GuiDraw;
+import codechicken.nei.PositionedStack;
+import codechicken.nei.recipe.IUsageHandler;
+import codechicken.nei.recipe.RecipeCatalysts;
+import codechicken.nei.recipe.TemplateRecipeHandler;
+import net.minecraft.block.Block;
+import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.oredict.OreDictionary;
-
 import org.lwjgl.opengl.GL11;
-
 import vazkii.botania.api.BotaniaAPI;
 import vazkii.botania.api.brew.Brew;
 import vazkii.botania.api.brew.BrewUtilities;
@@ -20,12 +20,15 @@ import vazkii.botania.api.recipe.RecipeBrew;
 import vazkii.botania.client.core.handler.HUDHandler;
 import vazkii.botania.client.core.helper.BrewHelper;
 import vazkii.botania.client.lib.LibResources;
+import vazkii.botania.common.block.ModBlocks;
 import vazkii.botania.common.block.tile.mana.TilePool;
 import vazkii.botania.common.core.helper.ItemNBTHelper;
 import vazkii.botania.common.item.ModItems;
-import codechicken.lib.gui.GuiDraw;
-import codechicken.nei.PositionedStack;
-import codechicken.nei.recipe.TemplateRecipeHandler;
+
+import java.awt.Rectangle;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
 public class RecipeHandlerBrewery extends TemplateRecipeHandler {
 
@@ -51,6 +54,7 @@ public class RecipeHandlerBrewery extends TemplateRecipeHandler {
             inputs.add(new PositionedStack(toVial, 39, 42));
 
             output = new PositionedStack(recipe.getOutput(toVial), 87, 42);
+            //noinspection DataFlowIssue
             mana = ((IBrewContainer) toVial.getItem()).getManaCost(recipe.getBrew(), toVial);
         }
 
@@ -117,8 +121,12 @@ public class RecipeHandlerBrewery extends TemplateRecipeHandler {
     @Override
     public void loadCraftingRecipes(String outputId, Object... results) {
         if (outputId.equals(getOverlayIdentifier())) {
-            for (RecipeBrew recipe : BotaniaAPI.brewRecipes) {
-                arecipes.add(new CachedBreweryRecipe(recipe));
+            for (PositionedStack ps : RecipeCatalysts.getRecipeCatalysts(OVERLAY)) {
+                if (!(ps.item.getItem() instanceof IBrewContainer)) continue;
+                for (RecipeBrew recipe : BotaniaAPI.brewRecipes) {
+                    if (recipe == null || recipe.getOutput(ps.item) == null) continue;
+                    arecipes.add(new CachedBreweryRecipe(recipe, ps.item));
+                }
             }
         } else {
             super.loadCraftingRecipes(outputId, results);
@@ -173,5 +181,18 @@ public class RecipeHandlerBrewery extends TemplateRecipeHandler {
     @Override
     public int getRecipeHeight(int recipe) {
         return 80;
+    }
+
+    @Override
+    public IUsageHandler getUsageAndCatalystHandler(String inputId, Object... ingredients) {
+        if (inputId.equals("item")) {
+            ItemStack candidate = (ItemStack) ingredients[0];
+            if (candidate != null && candidate.getItem() instanceof ItemBlock && Block.getBlockFromItem(candidate.getItem()) == ModBlocks.brewery) {
+                TemplateRecipeHandler handler = newInstance();
+                handler.loadCraftingRecipes(getOverlayIdentifier());
+                return handler;
+            }
+        }
+        return this.getUsageHandler(inputId, ingredients);
     }
 }
