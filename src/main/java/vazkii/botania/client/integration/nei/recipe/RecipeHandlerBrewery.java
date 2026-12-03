@@ -3,7 +3,6 @@ package vazkii.botania.client.integration.nei.recipe;
 import codechicken.lib.gui.GuiDraw;
 import codechicken.nei.PositionedStack;
 import codechicken.nei.recipe.IUsageHandler;
-import codechicken.nei.recipe.RecipeCatalysts;
 import codechicken.nei.recipe.TemplateRecipeHandler;
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemBlock;
@@ -121,11 +120,10 @@ public class RecipeHandlerBrewery extends TemplateRecipeHandler {
     @Override
     public void loadCraftingRecipes(String outputId, Object... results) {
         if (outputId.equals(getOverlayIdentifier())) {
-            for (PositionedStack ps : RecipeCatalysts.getRecipeCatalysts(OVERLAY)) {
-                if (!(ps.item.getItem() instanceof IBrewContainer)) continue;
+            for (ItemStack item : BrewHelper.getBrewContainers()) {
                 for (RecipeBrew recipe : BotaniaAPI.brewRecipes) {
-                    if (recipe == null || recipe.getOutput(ps.item) == null) continue;
-                    arecipes.add(new CachedBreweryRecipe(recipe, ps.item));
+                    if (recipe == null || recipe.getOutput(item) == null) continue;
+                    arecipes.add(new CachedBreweryRecipe(recipe, item));
                 }
             }
         } else {
@@ -167,12 +165,16 @@ public class RecipeHandlerBrewery extends TemplateRecipeHandler {
                 }
             }
         } else {
-            // Show all brew recipes that can use this ingredient
-            for (RecipeBrew recipe : BotaniaAPI.brewRecipes) {
-                if (recipe == null) continue;
-                CachedBreweryRecipe crecipe = new CachedBreweryRecipe(recipe);
-                if (ItemNBTHelper.cachedRecipeContainsWithNBT(crecipe.inputs, ingredient)) {
-                    arecipes.add(crecipe);
+            // Show all brew recipes that can use this ingredient for all containers
+            for (ItemStack item : BrewHelper.getBrewContainers()) {
+                for (RecipeBrew recipe : BotaniaAPI.brewRecipes) {
+                    if (recipe == null) continue;
+                    CachedBreweryRecipe crecipe = new CachedBreweryRecipe(recipe);
+                    if (ItemNBTHelper.cachedRecipeContainsWithNBT(crecipe.inputs, ingredient)) {
+                        if (recipe.getOutput(item) != null) {
+                            arecipes.add(new CachedBreweryRecipe(recipe, item));
+                        }
+                    }
                 }
             }
         }
@@ -187,7 +189,8 @@ public class RecipeHandlerBrewery extends TemplateRecipeHandler {
     public IUsageHandler getUsageAndCatalystHandler(String inputId, Object... ingredients) {
         if (inputId.equals("item")) {
             ItemStack candidate = (ItemStack) ingredients[0];
-            if (candidate != null && candidate.getItem() instanceof ItemBlock && Block.getBlockFromItem(candidate.getItem()) == ModBlocks.brewery) {
+            if (candidate != null && candidate.getItem() instanceof ItemBlock
+                    && Block.getBlockFromItem(candidate.getItem()) == ModBlocks.brewery) {
                 TemplateRecipeHandler handler = newInstance();
                 handler.loadCraftingRecipes(getOverlayIdentifier());
                 return handler;
