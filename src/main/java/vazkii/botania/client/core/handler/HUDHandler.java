@@ -280,24 +280,27 @@ public final class HUDHandler {
 
 	/**
 	 * With Dashboard, drawn here instead of with the health bar, so it does not move or hide with it. Skipped in
-	 * creative like the health bar, with the blending it has there.
+	 * creative like the health bar.
 	 */
 	private static void renderFlightBarLast(ScaledResolution res, EntityPlayer player, InventoryBaubles baubles) {
 		ItemStack amulet = baubles.getStackInSlot(0);
 		if(amulet == null || amulet.getItem() != ModItems.flightTiara || !Minecraft.getMinecraft().playerController.shouldDrawHUD())
 			return;
 
-		renderWithDashboard(() -> DashboardHud.beginFlightBar(res), () -> {
-			GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
-			try {
-				GL11.glEnable(GL11.GL_BLEND);
-				GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-				GL11.glEnable(GL11.GL_ALPHA_TEST);
-				ItemFlightTiara.renderHUD(res, player, amulet);
-			} finally {
-				GL11.glPopAttrib();
-			}
-		});
+		renderWithDashboard(() -> DashboardHud.beginFlightBar(res), () -> drawFlightBar(res, player, amulet));
+	}
+
+	/** With the blending it has next to the health bar, and the GL state it changes put back. */
+	static void drawFlightBar(ScaledResolution res, EntityPlayer player, ItemStack amulet) {
+		GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+		try {
+			GL11.glEnable(GL11.GL_BLEND);
+			GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+			GL11.glEnable(GL11.GL_ALPHA_TEST);
+			ItemFlightTiara.renderHUD(res, player, amulet);
+		} finally {
+			GL11.glPopAttrib();
+		}
 	}
 
 	/** Blocks from other mods have their own layout, so they are drawn without Dashboard. */

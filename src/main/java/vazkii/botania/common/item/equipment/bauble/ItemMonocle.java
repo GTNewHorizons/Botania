@@ -86,7 +86,6 @@ public class ItemMonocle extends ItemBauble implements IBurstViewerBauble, ICosm
 			return null;
 		Block block = player.worldObj.getBlock(pos.blockX, pos.blockY, pos.blockZ);
 		int meta = player.worldObj.getBlockMetadata(pos.blockX, pos.blockY, pos.blockZ);
-		player.worldObj.getTileEntity(pos.blockX, pos.blockY, pos.blockZ);
 
 		if(block == Blocks.redstone_wire)
 			return new HudInfo(new ItemStack(Items.redstone), EnumChatFormatting.RED + "" + meta);

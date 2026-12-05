@@ -3,7 +3,6 @@ package vazkii.botania.client.core.handler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -15,14 +14,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.util.StringUtils;
 
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
 
-import com.gtnewhorizons.dashboard.api.HudBounds;
-import com.gtnewhorizons.dashboard.api.HudElement;
-import com.gtnewhorizons.dashboard.api.HudRegistry;
-
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
 import vazkii.botania.api.lexicon.ILexicon;
 import vazkii.botania.api.subtile.SubTileEntity;
 import vazkii.botania.api.subtile.SubTileFunctional;
@@ -45,13 +37,20 @@ import vazkii.botania.common.block.tile.mana.TilePool;
 import vazkii.botania.common.block.tile.mana.TileSpreader;
 import vazkii.botania.common.block.tile.mana.TileTurntable;
 import vazkii.botania.common.core.handler.ConfigHandler;
+import vazkii.botania.common.entity.EntityDoppleganger;
 import vazkii.botania.common.item.ItemCraftingHalo;
 import vazkii.botania.common.item.ItemSextant;
 import vazkii.botania.common.item.ItemTwigWand;
 import vazkii.botania.common.item.ModItems;
-import vazkii.botania.common.item.equipment.bauble.ItemFlightTiara;
 import vazkii.botania.common.item.equipment.bauble.ItemMonocle;
 import vazkii.botania.common.lexicon.LexiconData;
+
+import com.gtnewhorizons.dashboard.api.HudBounds;
+import com.gtnewhorizons.dashboard.api.HudElement;
+import com.gtnewhorizons.dashboard.api.HudRegistry;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /** The only class using Dashboard, so only call it while Dashboard is loaded. */
 @SideOnly(Side.CLIENT)
@@ -107,7 +106,6 @@ public final class DashboardHud {
 		new Area().addCenteredText(screenWidth / 2, screenHeight / 2 - 30, HUDHandler.getAnchorHint()).toBounds());
 
 	private static ItemStack sampleTiara;
-	private static ItemStack sampleSkull;
 	private static String samplePoolName;
 	private static TileHourglass sampleHourglass;
 	private static ItemStack sampleIronIngot;
@@ -125,7 +123,6 @@ public final class DashboardHud {
 
 	public static void register() {
 		sampleTiara = new ItemStack(ModItems.flightTiara);
-		sampleSkull = new ItemStack(Items.skull, 1, 3);
 		samplePoolName = new ItemStack(ModBlocks.pool).getDisplayName();
 		sampleHourglass = new TileHourglass();
 		sampleHourglass.setInventorySlotContents(0, new ItemStack(Blocks.sand, 16));
@@ -143,7 +140,7 @@ public final class DashboardHud {
 
 		setSample(MANA_BAR, () -> HUDHandler.renderManaInvBar(HudRegistry.getResolution(), HUDHandler.MANA_INV_BAR_WIDTH));
 		MANA_BAR.setPreviewOnTop();
-		setSample(FLIGHT_BAR, () -> ItemFlightTiara.renderHUD(HudRegistry.getResolution(), Minecraft.getMinecraft().thePlayer, sampleTiara));
+		setSample(FLIGHT_BAR, () -> HUDHandler.drawFlightBar(HudRegistry.getResolution(), Minecraft.getMinecraft().thePlayer, sampleTiara));
 		setSample(BOSS_BAR, DashboardHud::drawBossBarSample);
 		setSample(WAND_MODE, DashboardHud::drawWandModeSample);
 		setSample(CORPOREA_HINT, () -> HUDHandler.renderNearIndexDisplay(HudRegistry.getResolution()));
@@ -256,23 +253,7 @@ public final class DashboardHud {
 		String name = StatCollector.translateToLocal("entity.Botania.botania:doppleganger.name");
 		mc.fontRenderer.drawStringWithShadow(name, resolution.getScaledWidth() / 2 - mc.fontRenderer.getStringWidth(name) / 2, BOSS_BAR_Y - 10, 0xA2018C);
 
-		drawBossBarPlayerCount(mc, x + 160, BOSS_BAR_Y + 12);
-	}
-
-	/** Like the Guardian of Gaia's skull with its player count. */
-	private static void drawBossBarPlayerCount(Minecraft mc, int x, int y) {
-		net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
-		GL11.glEnable(GL12.GL_RESCALE_NORMAL);
-		RenderItem.getInstance().renderItemIntoGUI(mc.fontRenderer, mc.renderEngine, sampleSkull, x, y);
-		net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
-
-		boolean unicode = mc.fontRenderer.getUnicodeFlag();
-		mc.fontRenderer.setUnicodeFlag(true);
-		try {
-			mc.fontRenderer.drawStringWithShadow("1", x + 15, y + 4, 0xFFFFFF);
-		} finally {
-			mc.fontRenderer.setUnicodeFlag(unicode);
-		}
+		EntityDoppleganger.renderPlayerCount(x, BOSS_BAR_Y, 1);
 	}
 
 	private static void drawWandModeSample() {
