@@ -139,20 +139,28 @@ public final class HUDHandler {
 					if(tile != null && tile instanceof TilePool) {
 						TilePool pool = (TilePool) tile;
 						RecipeManaInfusion recipe = getPoolRecipe(pool, equippedStack);
-						if(recipe != null)
-							renderPoolRecipeHUD(event.resolution, equippedStack, recipe.getOutput(), pool.getCurrentMana() >= recipe.getManaToConsume());
+						if(recipe != null) {
+							boolean enoughMana = pool.getCurrentMana() >= recipe.getManaToConsume();
+							renderWithDashboard(() -> DashboardHud.beginPoolRecipe(event.resolution),
+								() -> renderPoolRecipeHUD(event.resolution, equippedStack, recipe.getOutput(), enoughMana));
+						}
 					}
 				}
-				if(tile != null && tile instanceof TileAltar)
-					((TileAltar) tile).renderHUD(mc, event.resolution);
-				else if(tile != null && tile instanceof TileRuneAltar)
-					((TileRuneAltar) tile).renderHUD(mc, event.resolution);
+				if(tile != null && tile instanceof TileAltar) {
+					TileAltar altar = (TileAltar) tile;
+					if(altar.getHudItemCount() > 0 || altar.showsRefillHint())
+						renderWithDashboard(() -> DashboardHud.beginAltarRecipe(event.resolution), () -> altar.renderHUD(mc, event.resolution));
+				} else if(tile != null && tile instanceof TileRuneAltar) {
+					TileRuneAltar altar = (TileRuneAltar) tile;
+					if(altar.getHudItemCount() > 0 || altar.showsRefillHint())
+						renderWithDashboard(() -> DashboardHud.beginAltarRecipe(event.resolution), () -> altar.renderHUD(mc, event.resolution));
+				}
 
 				if(tile != null && tile instanceof TileCorporeaCrystalCube) {
 					TileCorporeaCrystalCube cube = (TileCorporeaCrystalCube) tile;
 					ItemStack target = cube.getRequestTarget();
 					if(target != null)
-						renderCrystalCubeHUD(event.resolution, target, cube.getItemCount());
+						renderWithDashboard(() -> DashboardHud.beginCrystalCube(event.resolution), () -> renderCrystalCubeHUD(event.resolution, target, cube.getItemCount()));
 				}
 			}
 
