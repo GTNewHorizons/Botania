@@ -33,11 +33,14 @@ import vazkii.botania.common.block.ModBlocks;
 import vazkii.botania.common.block.subtile.functional.SubTileHopperhock;
 import vazkii.botania.common.block.subtile.functional.SubTileRannuncarpus;
 import vazkii.botania.common.block.subtile.generating.SubTileSpectrolus;
+import vazkii.botania.common.block.tile.TileAltar;
 import vazkii.botania.common.block.tile.TileBrewery;
 import vazkii.botania.common.block.tile.TileCraftCrate;
 import vazkii.botania.common.block.tile.TileEnchanter;
 import vazkii.botania.common.block.tile.TileHourglass;
+import vazkii.botania.common.block.tile.TileRuneAltar;
 import vazkii.botania.common.block.tile.TileSpecialFlower;
+import vazkii.botania.common.block.tile.corporea.TileCorporeaCrystalCube;
 import vazkii.botania.common.block.tile.mana.TilePool;
 import vazkii.botania.common.block.tile.mana.TileSpreader;
 import vazkii.botania.common.block.tile.mana.TileTurntable;
@@ -61,6 +64,7 @@ public final class DashboardHud {
 	private static final int SAMPLE_POOL_COLOR = 0x4444FF;
 	private static final int SAMPLE_POOL_MANA = 500_000;
 	private static final int SAMPLE_POOL_MAX_MANA = 1_000_000;
+	private static final int SAMPLE_CUBE_COUNT = 64;
 
 	private static final HudElement MANA_BAR = new HudElement("botania:mana_bar", (screenWidth, screenHeight) ->
 		new HudBounds(screenWidth / 2 - MANA_BAR_WIDTH / 2, screenHeight - ConfigHandler.manaBarHeight, MANA_BAR_WIDTH, 5));
@@ -80,10 +84,20 @@ public final class DashboardHud {
 
 	private static final HudElement LEXICON = new HudElement("botania:lexicon", DashboardHud::getLexiconBounds);
 
+	private static final HudElement POOL_RECIPE = new HudElement("botania:pool_recipe", (screenWidth, screenHeight) ->
+		new HudBounds(screenWidth / 2 - 31, screenHeight / 2 + 10, 62, ITEM_SIZE));
+
+	private static final HudElement ALTAR_RECIPE = new HudElement("botania:altar_recipe", DashboardHud::getAltarRecipeBounds);
+
+	private static final HudElement CRYSTAL_CUBE = new HudElement("botania:crystal_cube", DashboardHud::getCrystalCubeBounds);
+
 	private static ItemStack sampleTiara;
 	private static ItemStack sampleSkull;
 	private static String samplePoolName;
 	private static TileHourglass sampleHourglass;
+	private static ItemStack sampleIronIngot;
+	private static ItemStack sampleManasteel;
+	private static TileAltar sampleAltar;
 
 	private DashboardHud() {}
 
@@ -93,6 +107,11 @@ public final class DashboardHud {
 		samplePoolName = new ItemStack(ModBlocks.pool).getDisplayName();
 		sampleHourglass = new TileHourglass();
 		sampleHourglass.setInventorySlotContents(0, new ItemStack(Blocks.sand, 16));
+		sampleIronIngot = new ItemStack(Items.iron_ingot);
+		sampleManasteel = new ItemStack(ModItems.manaResource);
+		sampleAltar = new TileAltar();
+		for(int i = 0; i < 4; i++)
+			sampleAltar.setInventorySlotContents(i, new ItemStack(ModItems.petal, 1, i));
 
 		setSample(MANA_BAR, () -> HUDHandler.renderManaInvBar(HudRegistry.getResolution(), true, 0, 0));
 		MANA_BAR.setPreviewOnTop();
@@ -103,8 +122,12 @@ public final class DashboardHud {
 		setSample(WAND_MANA, () -> HUDHandler.drawSimpleManaHUD(SAMPLE_POOL_COLOR, SAMPLE_POOL_MANA, SAMPLE_POOL_MAX_MANA, samplePoolName, HudRegistry.getResolution()));
 		setSample(WAND_BLOCK, () -> sampleHourglass.renderHUD(HudRegistry.getResolution()));
 		setSample(LEXICON, () -> HUDHandler.drawLexiconHUD(getSampleLexiconInfo(), HudRegistry.getResolution()));
+		setSample(POOL_RECIPE, () -> HUDHandler.renderPoolRecipeHUD(HudRegistry.getResolution(), sampleIronIngot, sampleManasteel, true));
+		setSample(ALTAR_RECIPE, () -> sampleAltar.renderHUD(Minecraft.getMinecraft(), HudRegistry.getResolution()));
+		setSample(CRYSTAL_CUBE, () -> HUDHandler.renderCrystalCubeHUD(HudRegistry.getResolution(), sampleManasteel, SAMPLE_CUBE_COUNT));
 
-		for(HudElement element : new HudElement[] { MANA_BAR, FLIGHT_BAR, BOSS_BAR, WAND_MODE, CORPOREA_HINT, WAND_MANA, WAND_BLOCK, LEXICON })
+		for(HudElement element : new HudElement[] { MANA_BAR, FLIGHT_BAR, BOSS_BAR, WAND_MODE, CORPOREA_HINT, WAND_MANA, WAND_BLOCK, LEXICON,
+			POOL_RECIPE, ALTAR_RECIPE, CRYSTAL_CUBE })
 			HudRegistry.register(element);
 	}
 
@@ -140,6 +163,18 @@ public final class DashboardHud {
 
 	public static boolean beginLexicon(ScaledResolution resolution) {
 		return HudRegistry.beginRender(LEXICON, resolution);
+	}
+
+	public static boolean beginPoolRecipe(ScaledResolution resolution) {
+		return HudRegistry.beginRender(POOL_RECIPE, resolution);
+	}
+
+	public static boolean beginAltarRecipe(ScaledResolution resolution) {
+		return HudRegistry.beginRender(ALTAR_RECIPE, resolution);
+	}
+
+	public static boolean beginCrystalCube(ScaledResolution resolution) {
+		return HudRegistry.beginRender(CRYSTAL_CUBE, resolution);
 	}
 
 	public static void endRender() {
@@ -322,6 +357,65 @@ public final class DashboardHud {
 			EnumChatFormatting.ITALIC + StatCollector.translateToLocal(LexiconData.pool.getTagline()));
 	}
 
+	/** The looked at altar's items and recipe while it is shown, otherwise the sample altar's. */
+	private static HudBounds getAltarRecipeBounds(int screenWidth, int screenHeight) {
+		int centerX = screenWidth / 2;
+		int centerY = screenHeight / 2;
+		HudBounds bounds = ALTAR_RECIPE.isCurrentlyShowing() ? getAltarArea(getLookedAtTile(), centerX, centerY).toBounds() : null;
+		return bounds != null ? bounds : getAltarArea(sampleAltar, centerX, centerY).toBounds();
+	}
+
+	/** Items in a circle, then the recipe arrow and output right of it, or the refill hint while empty. */
+	private static Area getAltarArea(TileEntity tile, int centerX, int centerY) {
+		Area area = new Area();
+		if(tile instanceof TileAltar) {
+			TileAltar altar = (TileAltar) tile;
+			int amount = altar.getHudItemCount();
+			if(amount > 0) {
+				area.addItemRing(centerX, centerY, amount);
+				if(altar.hasHudRecipe()) {
+					area.add(centerX + 33, centerY - 8, 22, 15);
+					area.add(centerX + 56, centerY - 8, ITEM_SIZE, ITEM_SIZE);
+					area.add(centerX + 40, centerY + 6, ITEM_SIZE, ITEM_SIZE);
+					area.addText(centerX + 38, centerY + 10, "+");
+				}
+			} else if(altar.showsRefillHint())
+				area.addRefillHint(centerX, centerY);
+		} else if(tile instanceof TileRuneAltar) {
+			TileRuneAltar altar = (TileRuneAltar) tile;
+			int amount = altar.getHudItemCount();
+			if(amount > 0) {
+				area.addItemRing(centerX, centerY, amount);
+				if(altar.hasHudRecipe()) {
+					area.add(centerX + 33, centerY - 8, 22, 15);
+					// The progress circle around the output reaches 2 past it
+					area.add(centerX + 54, centerY - 10, 20, 20);
+					if((float) altar.getCurrentMana() / (float) altar.manaToGet == 1F) {
+						area.add(centerX + 40, centerY + 8, 24, ITEM_SIZE);
+						area.addText(centerX + 38, centerY + 12, "+");
+					}
+				}
+			} else if(altar.showsRefillHint())
+				area.addRefillHint(centerX, centerY);
+		}
+		return area;
+	}
+
+	/** The looked at cube's item while it is shown, otherwise the sample's. Two dark boxes as wide as the longer line. */
+	private static HudBounds getCrystalCubeBounds(int screenWidth, int screenHeight) {
+		ItemStack target = sampleManasteel;
+		int count = SAMPLE_CUBE_COUNT;
+		TileEntity tile = CRYSTAL_CUBE.isCurrentlyShowing() ? getLookedAtTile() : null;
+		if(tile instanceof TileCorporeaCrystalCube && ((TileCorporeaCrystalCube) tile).getRequestTarget() != null) {
+			target = ((TileCorporeaCrystalCube) tile).getRequestTarget();
+			count = ((TileCorporeaCrystalCube) tile).getItemCount();
+		}
+
+		FontRenderer font = Minecraft.getMinecraft().fontRenderer;
+		int textWidth = Math.max(font.getStringWidth(target.getDisplayName()), font.getStringWidth(count + "x"));
+		return new HudBounds(screenWidth / 2 + 6, screenHeight / 2 - 14, textWidth + 28, 26);
+	}
+
 	private static TileEntity getLookedAtTile() {
 		Minecraft mc = Minecraft.getMinecraft();
 		MovingObjectPosition pos = mc.objectMouseOver;
@@ -373,6 +467,26 @@ public final class DashboardHud {
 			int x = centerX - 16 - font.getStringWidth(name) / 2;
 			add(x, y, ITEM_SIZE, ITEM_SIZE);
 			return addText(x + 20, y + 5, name);
+		}
+
+		/** Items spread evenly on a circle around the crosshair, starting at the top. */
+		Area addItemRing(int centerX, int centerY, int amount) {
+			float angle = -90;
+			float anglePer = 360F / amount;
+			for(int i = 0; i < amount; i++) {
+				double x = centerX + Math.cos(angle * Math.PI / 180D) * 24 - 8;
+				double y = centerY + Math.sin(angle * Math.PI / 180D) * 24 - 8;
+				int itemLeft = (int) Math.floor(x);
+				int itemTop = (int) Math.floor(y);
+				add(itemLeft, itemTop, (int) Math.ceil(x + ITEM_SIZE) - itemLeft, (int) Math.ceil(y + ITEM_SIZE) - itemTop);
+				angle += anglePer;
+			}
+			return this;
+		}
+
+		Area addRefillHint(int centerX, int centerY) {
+			addCenteredText(centerX, centerY + 10, StatCollector.translateToLocal("botaniamisc.altarRefill0"));
+			return addCenteredText(centerX, centerY + 20, StatCollector.translateToLocal("botaniamisc.altarRefill1"));
 		}
 
 		/** Null if nothing was added. */

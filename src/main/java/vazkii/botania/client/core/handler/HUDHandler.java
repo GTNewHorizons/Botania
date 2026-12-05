@@ -123,16 +123,24 @@ public final class HUDHandler {
 						if(lexiconInfo != null)
 							drawLexiconHUD(lexiconInfo, event.resolution);
 					}
-					if(tile != null && tile instanceof TilePool)
-						renderPoolRecipeHUD(event.resolution, (TilePool) tile, equippedStack);
+					if(tile != null && tile instanceof TilePool) {
+						TilePool pool = (TilePool) tile;
+						RecipeManaInfusion recipe = getPoolRecipe(pool, equippedStack);
+						if(recipe != null)
+							renderPoolRecipeHUD(event.resolution, equippedStack, recipe.getOutput(), pool.getCurrentMana() >= recipe.getManaToConsume());
+					}
 				}
 				if(tile != null && tile instanceof TileAltar)
 					((TileAltar) tile).renderHUD(mc, event.resolution);
 				else if(tile != null && tile instanceof TileRuneAltar)
 					((TileRuneAltar) tile).renderHUD(mc, event.resolution);
 
-				if(tile != null && tile instanceof TileCorporeaCrystalCube)
-					renderCrystalCubeHUD(event.resolution, (TileCorporeaCrystalCube) tile);
+				if(tile != null && tile instanceof TileCorporeaCrystalCube) {
+					TileCorporeaCrystalCube cube = (TileCorporeaCrystalCube) tile;
+					ItemStack target = cube.getRequestTarget();
+					if(target != null)
+						renderCrystalCubeHUD(event.resolution, target, cube.getItemCount());
+				}
 			}
 
 			if(mc.currentScreen != null && mc.currentScreen instanceof GuiChat && TileCorporeaIndex.InputHandler.hasNearbyIndexes(mc.thePlayer)) {
@@ -276,65 +284,62 @@ public final class HUDHandler {
 		GL11.glDisable(GL11.GL_BLEND);
 	}
 
-	private void renderPoolRecipeHUD(ScaledResolution res, TilePool tile, ItemStack stack) {
+	/** Null if the item has no recipe this pool can do. */
+	static RecipeManaInfusion getPoolRecipe(TilePool tile, ItemStack stack) {
+		for(RecipeManaInfusion recipe : BotaniaAPI.manaInfusionRecipes)
+			if(recipe.matches(stack) && (!recipe.isAlchemy() || tile.alchemy) && (!recipe.isConjuration() || tile.conjuration))
+				return recipe;
+		return null;
+	}
+
+	static void renderPoolRecipeHUD(ScaledResolution res, ItemStack stack, ItemStack output, boolean enoughMana) {
 		Minecraft mc = Minecraft.getMinecraft();
 		Profiler profiler = mc.mcProfiler;
 
 		profiler.startSection("poolRecipe");
-		for(RecipeManaInfusion recipe : BotaniaAPI.manaInfusionRecipes) {
-			if(recipe.matches(stack)) {
-				if((!recipe.isAlchemy() || tile.alchemy) && (!recipe.isConjuration() || tile.conjuration)) {
-					int x = res.getScaledWidth() / 2 - 11;
-					int y = res.getScaledHeight() / 2 + 10;
+		int x = res.getScaledWidth() / 2 - 11;
+		int y = res.getScaledHeight() / 2 + 10;
 
-					int u = tile.getCurrentMana() >= recipe.getManaToConsume() ? 0 : 22;
-					int v = mc.thePlayer.getCommandSenderName().equals("haighyorkie") && mc.thePlayer.isSneaking() ? 23 : 8;
+		int u = enoughMana ? 0 : 22;
+		int v = mc.thePlayer.getCommandSenderName().equals("haighyorkie") && mc.thePlayer.isSneaking() ? 23 : 8;
 
-					GL11.glEnable(GL11.GL_BLEND);
-					GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+		GL11.glEnable(GL11.GL_BLEND);
+		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
 
-					mc.renderEngine.bindTexture(manaBar);
-					RenderHelper.drawTexturedModalRect(x, y, 0, u, v, 22, 15);
-					GL11.glColor4f(1F, 1F, 1F, 1F);
+		mc.renderEngine.bindTexture(manaBar);
+		RenderHelper.drawTexturedModalRect(x, y, 0, u, v, 22, 15);
+		GL11.glColor4f(1F, 1F, 1F, 1F);
 
-					net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
-					RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, stack, x - 20, y);
-					RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, recipe.getOutput(), x + 26, y);
-					RenderItem.getInstance().renderItemOverlayIntoGUI(mc.fontRenderer, mc.renderEngine, recipe.getOutput(), x + 26, y);
-					net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
+		net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
+		RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, stack, x - 20, y);
+		RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, output, x + 26, y);
+		RenderItem.getInstance().renderItemOverlayIntoGUI(mc.fontRenderer, mc.renderEngine, output, x + 26, y);
+		net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
 
-					GL11.glDisable(GL11.GL_LIGHTING);
-					GL11.glDisable(GL11.GL_BLEND);
-
-					break;
-				}
-			}
-		}
+		GL11.glDisable(GL11.GL_LIGHTING);
+		GL11.glDisable(GL11.GL_BLEND);
 		profiler.endSection();
 	}
 
-	private void renderCrystalCubeHUD(ScaledResolution res, TileCorporeaCrystalCube tile) {
+	static void renderCrystalCubeHUD(ScaledResolution res, ItemStack target, int count) {
 		Minecraft mc = Minecraft.getMinecraft();
 		Profiler profiler = mc.mcProfiler;
 
 		profiler.startSection("crystalCube");
-		ItemStack target = tile.getRequestTarget();
-		if(target != null) {
-			String s1 = target.getDisplayName();
-			String s2 = tile.getItemCount() + "x";
-			int strlen = Math.max(mc.fontRenderer.getStringWidth(s1), mc.fontRenderer.getStringWidth(s2));
-			int w = res.getScaledWidth();
-			int h = res.getScaledHeight();
-			Gui.drawRect(w / 2 + 8, h / 2 - 12, w / 2 + strlen + 32, h / 2 + 10, 0x44000000);
-			Gui.drawRect(w / 2 + 6, h / 2 - 14, w / 2 + strlen + 34, h / 2 + 12, 0x44000000);
+		String s1 = target.getDisplayName();
+		String s2 = count + "x";
+		int strlen = Math.max(mc.fontRenderer.getStringWidth(s1), mc.fontRenderer.getStringWidth(s2));
+		int w = res.getScaledWidth();
+		int h = res.getScaledHeight();
+		Gui.drawRect(w / 2 + 8, h / 2 - 12, w / 2 + strlen + 32, h / 2 + 10, 0x44000000);
+		Gui.drawRect(w / 2 + 6, h / 2 - 14, w / 2 + strlen + 34, h / 2 + 12, 0x44000000);
 
-			mc.fontRenderer.drawStringWithShadow(target.getDisplayName(), w / 2 + 30, h / 2 - 10, 0x6666FF);
-			mc.fontRenderer.drawStringWithShadow(tile.getItemCount() + "x", w / 2 + 30, h / 2, 0xFFFFFF);
-			net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
-			GL11.glEnable(GL12.GL_RESCALE_NORMAL);
-			RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, target, w / 2 + 10, h / 2 - 10);
-			net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
-		}
+		mc.fontRenderer.drawStringWithShadow(s1, w / 2 + 30, h / 2 - 10, 0x6666FF);
+		mc.fontRenderer.drawStringWithShadow(s2, w / 2 + 30, h / 2, 0xFFFFFF);
+		net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
+		GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+		RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, target, w / 2 + 10, h / 2 - 10);
+		net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
 
 		profiler.endSection();
 	}
