@@ -5,9 +5,14 @@ import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.StatCollector;
+import net.minecraft.util.StringUtils;
 
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -18,11 +23,29 @@ import com.gtnewhorizons.dashboard.api.HudRegistry;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import vazkii.botania.api.lexicon.ILexicon;
+import vazkii.botania.api.subtile.SubTileEntity;
+import vazkii.botania.api.subtile.SubTileFunctional;
+import vazkii.botania.api.subtile.SubTileGenerating;
+import vazkii.botania.client.core.handler.HUDHandler.LexiconInfo;
 import vazkii.botania.client.core.helper.RenderHelper;
+import vazkii.botania.common.block.ModBlocks;
+import vazkii.botania.common.block.subtile.functional.SubTileHopperhock;
+import vazkii.botania.common.block.subtile.functional.SubTileRannuncarpus;
+import vazkii.botania.common.block.subtile.generating.SubTileSpectrolus;
+import vazkii.botania.common.block.tile.TileBrewery;
+import vazkii.botania.common.block.tile.TileCraftCrate;
+import vazkii.botania.common.block.tile.TileEnchanter;
+import vazkii.botania.common.block.tile.TileHourglass;
+import vazkii.botania.common.block.tile.TileSpecialFlower;
+import vazkii.botania.common.block.tile.mana.TilePool;
+import vazkii.botania.common.block.tile.mana.TileSpreader;
+import vazkii.botania.common.block.tile.mana.TileTurntable;
 import vazkii.botania.common.core.handler.ConfigHandler;
 import vazkii.botania.common.item.ItemTwigWand;
 import vazkii.botania.common.item.ModItems;
 import vazkii.botania.common.item.equipment.bauble.ItemFlightTiara;
+import vazkii.botania.common.lexicon.LexiconData;
 
 /** The only class using Dashboard, so only call it while Dashboard is loaded. */
 @SideOnly(Side.CLIENT)
@@ -33,6 +56,11 @@ public final class DashboardHud {
 	private static final int BOSS_BAR_WIDTH = 185;
 	private static final int BOSS_BAR_HEIGHT = 15;
 	private static final int BOSS_BAR_Y = 20;
+	private static final int TEXT_HEIGHT = 9;
+	private static final int ITEM_SIZE = 16;
+	private static final int SAMPLE_POOL_COLOR = 0x4444FF;
+	private static final int SAMPLE_POOL_MANA = 500_000;
+	private static final int SAMPLE_POOL_MAX_MANA = 1_000_000;
 
 	private static final HudElement MANA_BAR = new HudElement("botania:mana_bar", (screenWidth, screenHeight) ->
 		new HudBounds(screenWidth / 2 - MANA_BAR_WIDTH / 2, screenHeight - ConfigHandler.manaBarHeight, MANA_BAR_WIDTH, 5));
@@ -46,14 +74,25 @@ public final class DashboardHud {
 
 	private static final HudElement CORPOREA_HINT = new HudElement("botania:corporea_hint", DashboardHud::getCorporeaHintBounds);
 
+	private static final HudElement WAND_MANA = new HudElement("botania:wand_mana", DashboardHud::getWandManaBounds);
+
+	private static final HudElement WAND_BLOCK = new HudElement("botania:wand_block", DashboardHud::getWandBlockBounds);
+
+	private static final HudElement LEXICON = new HudElement("botania:lexicon", DashboardHud::getLexiconBounds);
+
 	private static ItemStack sampleTiara;
 	private static ItemStack sampleSkull;
+	private static String samplePoolName;
+	private static TileHourglass sampleHourglass;
 
 	private DashboardHud() {}
 
 	public static void register() {
 		sampleTiara = new ItemStack(ModItems.flightTiara);
 		sampleSkull = new ItemStack(Items.skull, 1, 3);
+		samplePoolName = new ItemStack(ModBlocks.pool).getDisplayName();
+		sampleHourglass = new TileHourglass();
+		sampleHourglass.setInventorySlotContents(0, new ItemStack(Blocks.sand, 16));
 
 		setSample(MANA_BAR, () -> HUDHandler.renderManaInvBar(HudRegistry.getResolution(), true, 0, 0));
 		MANA_BAR.setPreviewOnTop();
@@ -61,8 +100,11 @@ public final class DashboardHud {
 		setSample(BOSS_BAR, DashboardHud::drawBossBarSample);
 		setSample(WAND_MODE, DashboardHud::drawWandModeSample);
 		setSample(CORPOREA_HINT, () -> HUDHandler.renderNearIndexDisplay(HudRegistry.getResolution()));
+		setSample(WAND_MANA, () -> HUDHandler.drawSimpleManaHUD(SAMPLE_POOL_COLOR, SAMPLE_POOL_MANA, SAMPLE_POOL_MAX_MANA, samplePoolName, HudRegistry.getResolution()));
+		setSample(WAND_BLOCK, () -> sampleHourglass.renderHUD(HudRegistry.getResolution()));
+		setSample(LEXICON, () -> HUDHandler.drawLexiconHUD(getSampleLexiconInfo(), HudRegistry.getResolution()));
 
-		for(HudElement element : new HudElement[] { MANA_BAR, FLIGHT_BAR, BOSS_BAR, WAND_MODE, CORPOREA_HINT })
+		for(HudElement element : new HudElement[] { MANA_BAR, FLIGHT_BAR, BOSS_BAR, WAND_MODE, CORPOREA_HINT, WAND_MANA, WAND_BLOCK, LEXICON })
 			HudRegistry.register(element);
 	}
 
@@ -86,6 +128,18 @@ public final class DashboardHud {
 
 	public static boolean beginCorporeaHint(ScaledResolution resolution) {
 		return HudRegistry.beginRender(CORPOREA_HINT, resolution);
+	}
+
+	public static boolean beginWandMana(ScaledResolution resolution) {
+		return HudRegistry.beginRender(WAND_MANA, resolution);
+	}
+
+	public static boolean beginWandBlock(ScaledResolution resolution) {
+		return HudRegistry.beginRender(WAND_BLOCK, resolution);
+	}
+
+	public static boolean beginLexicon(ScaledResolution resolution) {
+		return HudRegistry.beginRender(LEXICON, resolution);
 	}
 
 	public static void endRender() {
@@ -147,7 +201,7 @@ public final class DashboardHud {
 
 	private static HudBounds getWandModeBounds(int screenWidth, int screenHeight) {
 		int width = Minecraft.getMinecraft().fontRenderer.getStringWidth(getWandModeText());
-		return new HudBounds(screenWidth / 2 - width / 2, screenHeight - 70, width, 9);
+		return new HudBounds(screenWidth / 2 - width / 2, screenHeight - 70, width, TEXT_HEIGHT);
 	}
 
 	/** The held wand's mode while it is shown, otherwise the sample's. */
@@ -169,5 +223,161 @@ public final class DashboardHud {
 		int x = screenWidth - width - 20;
 		int y = screenHeight - 60;
 		return new HudBounds(x - 6, y - 6, width + 12, 43);
+	}
+
+	/** The looked at block's mana info while it is shown, otherwise the sample Mana Pool's. */
+	private static HudBounds getWandManaBounds(int screenWidth, int screenHeight) {
+		int centerX = screenWidth / 2;
+		int centerY = screenHeight / 2;
+		HudBounds bounds = WAND_MANA.isCurrentlyShowing() ? getWandManaArea(getLookedAtTile(), centerX, centerY).toBounds() : null;
+		return bounds != null ? bounds : new Area().addManaHud(centerX, centerY, samplePoolName).toBounds();
+	}
+
+	private static Area getWandManaArea(TileEntity tile, int centerX, int centerY) {
+		Area area = new Area();
+		if(tile instanceof TilePool) {
+			area.addManaHud(centerX, centerY, ((TilePool) tile).getHudName());
+			area.add(centerX - 31, centerY + 30, 62, ITEM_SIZE);
+		} else if(tile instanceof TileSpreader) {
+			TileSpreader spreader = (TileSpreader) tile;
+			area.addManaHud(centerX, centerY, spreader.getHudName());
+			area.addItemLine(centerX, centerY + 30, spreader.getReceiverHudStack());
+			area.addItemLine(centerX, centerY + 50, spreader.getStackInSlot(0));
+		} else if(tile instanceof TileSpecialFlower) {
+			SubTileEntity subTile = ((TileSpecialFlower) tile).getSubTile();
+			if(subTile instanceof SubTileGenerating || subTile instanceof SubTileFunctional) {
+				area.addManaHud(centerX, centerY, StatCollector.translateToLocal("tile.botania:flower." + subTile.getUnlocalizedName() + ".name"));
+				area.add(centerX + 55, centerY + 12, ITEM_SIZE, ITEM_SIZE);
+				area.add(centerX + 65, centerY + 20, Minecraft.getMinecraft().fontRenderer.getStringWidth("\u2714"), TEXT_HEIGHT + 1);
+			}
+			if(subTile instanceof SubTileHopperhock)
+				area.addCenteredText(centerX, centerY + 30, ((SubTileHopperhock) subTile).getFilterName());
+			else if(subTile instanceof SubTileRannuncarpus)
+				area.addItemLine(centerX, centerY + 30, ((SubTileRannuncarpus) subTile).getFilterStack());
+			else if(subTile instanceof SubTileSpectrolus)
+				area.addItemLine(centerX, centerY + 30, ((SubTileSpectrolus) subTile).getNextWoolStack());
+		}
+		return area;
+	}
+
+	/** The looked at block's info while it is shown, otherwise the sample Hovering Hourglass's. */
+	private static HudBounds getWandBlockBounds(int screenWidth, int screenHeight) {
+		int centerX = screenWidth / 2;
+		int centerY = screenHeight / 2;
+		HudBounds bounds = WAND_BLOCK.isCurrentlyShowing() ? getWandBlockArea(getLookedAtTile(), centerX, centerY).toBounds() : null;
+		return bounds != null ? bounds : getWandBlockArea(sampleHourglass, centerX, centerY).toBounds();
+	}
+
+	private static Area getWandBlockArea(TileEntity tile, int centerX, int centerY) {
+		Area area = new Area();
+		if(tile instanceof TileHourglass) {
+			TileHourglass hourglass = (TileHourglass) tile;
+			int x = centerX + 10;
+			int y = centerY - 10;
+			if(hourglass.getStackInSlot(0) != null) {
+				area.add(x, y, ITEM_SIZE, ITEM_SIZE);
+				area.addText(x + 20, y, StringUtils.ticksToElapsedTime(hourglass.getTotalTime()));
+				String status = hourglass.getHudStatus();
+				if(!status.isEmpty())
+					area.addText(x + 20, y + 12, status);
+			}
+		} else if(tile instanceof TileCraftCrate)
+			area.add(centerX + 14, centerY - 32, 64, 64);
+		else if(tile instanceof TileTurntable)
+			area.addCenteredText(centerX, centerY - 15, ((TileTurntable) tile).getHudText());
+		else if(tile instanceof TileBrewery || tile instanceof TileEnchanter)
+			area.add(centerX + 18, centerY - 10, 20, 20);
+		return area;
+	}
+
+	/** The looked at block's Lexicon info while it is shown, otherwise the sample Mana Pool entry's. */
+	private static HudBounds getLexiconBounds(int screenWidth, int screenHeight) {
+		LexiconInfo info = LEXICON.isCurrentlyShowing() ? getLookedAtLexiconInfo() : null;
+		if(info == null)
+			info = getSampleLexiconInfo();
+
+		int x = screenWidth / 2 - 17;
+		int y = screenHeight / 2 + 2;
+		Area area = new Area();
+		area.add(x, y, ITEM_SIZE, ITEM_SIZE);
+		area.addText(info.font, x + 10, y + 8, info.text);
+		if(!info.secondLine.isEmpty())
+			area.addText(info.font, x + 10, y + 18, info.secondLine);
+		if(info.shiftHint)
+			area.add(x + 2, y + 18, info.font.getStringWidth(HUDHandler.LEXICON_SHIFT_HINT) / 2, TEXT_HEIGHT / 2);
+		return area.toBounds();
+	}
+
+	private static LexiconInfo getLookedAtLexiconInfo() {
+		Minecraft mc = Minecraft.getMinecraft();
+		MovingObjectPosition pos = mc.objectMouseOver;
+		ItemStack stack = mc.thePlayer == null ? null : mc.thePlayer.getCurrentEquippedItem();
+		if(pos == null || mc.theWorld == null || stack == null || !(stack.getItem() instanceof ILexicon))
+			return null;
+		return HUDHandler.getLexiconInfo(stack, mc.theWorld.getBlock(pos.blockX, pos.blockY, pos.blockZ), pos);
+	}
+
+	private static LexiconInfo getSampleLexiconInfo() {
+		return new LexiconInfo(Minecraft.getMinecraft().fontRenderer, StatCollector.translateToLocal(LexiconData.pool.getUnlocalizedName()),
+			EnumChatFormatting.ITALIC + StatCollector.translateToLocal(LexiconData.pool.getTagline()));
+	}
+
+	private static TileEntity getLookedAtTile() {
+		Minecraft mc = Minecraft.getMinecraft();
+		MovingObjectPosition pos = mc.objectMouseOver;
+		if(pos == null || mc.theWorld == null)
+			return null;
+		return mc.theWorld.getTileEntity(pos.blockX, pos.blockY, pos.blockZ);
+	}
+
+	/** Grows to fit everything added, laid out like Botania's own drawing. */
+	private static final class Area {
+		private final FontRenderer font = Minecraft.getMinecraft().fontRenderer;
+		private int left = Integer.MAX_VALUE;
+		private int top = Integer.MAX_VALUE;
+		private int right = Integer.MIN_VALUE;
+		private int bottom = Integer.MIN_VALUE;
+
+		Area add(int x, int y, int width, int height) {
+			left = Math.min(left, x);
+			top = Math.min(top, y);
+			right = Math.max(right, x + width);
+			bottom = Math.max(bottom, y + height);
+			return this;
+		}
+
+		Area addText(FontRenderer textFont, int x, int y, String text) {
+			return add(x, y, textFont.getStringWidth(text), TEXT_HEIGHT);
+		}
+
+		Area addText(int x, int y, String text) {
+			return addText(font, x, y, text);
+		}
+
+		Area addCenteredText(int centerX, int y, String text) {
+			int width = font.getStringWidth(text);
+			return add(centerX - width / 2, y, width, TEXT_HEIGHT);
+		}
+
+		/** Name above a mana bar, see {@link HUDHandler#drawSimpleManaHUD}. */
+		Area addManaHud(int centerX, int centerY, String name) {
+			addCenteredText(centerX, centerY + 10, name);
+			return add(centerX - 51, centerY + 20, 102, 5);
+		}
+
+		/** An item with its name right of it, centered together. */
+		Area addItemLine(int centerX, int y, ItemStack stack) {
+			if(stack == null || stack.getItem() == null)
+				return this;
+			String name = stack.getDisplayName();
+			int x = centerX - 16 - font.getStringWidth(name) / 2;
+			add(x, y, ITEM_SIZE, ITEM_SIZE);
+			return addText(x + 20, y + 5, name);
+		}
+
+		/** Null if nothing was added. */
+		HudBounds toBounds() {
+			return left > right ? null : new HudBounds(left, top, right - left, bottom - top);
+		}
 	}
 }

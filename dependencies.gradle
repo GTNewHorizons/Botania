@@ -18,5 +18,7 @@ dependencies {
     compileOnly("com.github.GTNewHorizons:Dashboard:1.0.10:api")
     
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:Dashboard:1.0.30:dev")
+    runtimeOnlyNonPublishable('com.github.GTNewHorizons:Angelica:2.2.49:dev') { transitive = false }
+
 }
 
