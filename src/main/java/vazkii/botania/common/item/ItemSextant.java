@@ -24,6 +24,7 @@ import org.lwjgl.opengl.GL11;
 
 import vazkii.botania.api.lexicon.multiblock.Multiblock;
 import vazkii.botania.common.Botania;
+import vazkii.botania.common.core.handler.ConfigHandler;
 import vazkii.botania.common.core.helper.ItemNBTHelper;
 import vazkii.botania.common.core.helper.MathHelper;
 import vazkii.botania.common.core.helper.Vector3;
@@ -126,7 +127,10 @@ public class ItemSextant extends ItemMod {
 		lookVec.x = net.minecraft.util.MathHelper.floor_double(lookVec.x);
 		lookVec.z = net.minecraft.util.MathHelper.floor_double(lookVec.z);
 
-		return MathHelper.pointDistancePlane(source.x, source.z, lookVec.x, lookVec.z);
+		double radius = MathHelper.pointDistancePlane(source.x, source.z, lookVec.x, lookVec.z);
+		if(Double.isNaN(radius) || radius > ConfigHandler.sextantMaxRadius)
+			return ConfigHandler.sextantMaxRadius;
+		return radius;
 	}
 
 	/** After 10 ticks of use. */
