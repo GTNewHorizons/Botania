@@ -57,7 +57,6 @@ import vazkii.botania.common.lexicon.LexiconData;
 @SideOnly(Side.CLIENT)
 public final class DashboardHud {
 
-	private static final int MANA_BAR_WIDTH = 182;
 	private static final int FLIGHT_BAR_WIDTH = 81;
 	private static final int BOSS_BAR_WIDTH = 185;
 	private static final int BOSS_BAR_HEIGHT = 15;
@@ -72,7 +71,7 @@ public final class DashboardHud {
 	private static final int SAMPLE_ITEMS_REMAINING = 200;
 
 	private static final HudElement MANA_BAR = new HudElement("botania:mana_bar", (screenWidth, screenHeight) ->
-		new HudBounds(screenWidth / 2 - MANA_BAR_WIDTH / 2, screenHeight - ConfigHandler.manaBarHeight, MANA_BAR_WIDTH, 5));
+		new HudBounds(screenWidth / 2 - HUDHandler.MANA_INV_BAR_WIDTH / 2, screenHeight - ConfigHandler.manaBarHeight, HUDHandler.MANA_INV_BAR_WIDTH, 5));
 
 	private static final HudElement FLIGHT_BAR = new HudElement("botania:flight_bar", DashboardHud::getFlightBarBounds);
 
@@ -142,7 +141,7 @@ public final class DashboardHud {
 		sampleDirt = new ItemStack(Blocks.dirt);
 		sampleItemsText = ItemsRemainingRenderHandler.getText(sampleDirt, SAMPLE_ITEMS_REMAINING);
 
-		setSample(MANA_BAR, () -> HUDHandler.renderManaInvBar(HudRegistry.getResolution(), true, 0, 0));
+		setSample(MANA_BAR, () -> HUDHandler.renderManaInvBar(HudRegistry.getResolution(), HUDHandler.MANA_INV_BAR_WIDTH));
 		MANA_BAR.setPreviewOnTop();
 		setSample(FLIGHT_BAR, () -> ItemFlightTiara.renderHUD(HudRegistry.getResolution(), Minecraft.getMinecraft().thePlayer, sampleTiara));
 		setSample(BOSS_BAR, DashboardHud::drawBossBarSample);

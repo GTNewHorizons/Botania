@@ -12,6 +12,7 @@ package vazkii.botania.client.core.handler;
 
 import java.awt.Color;
 import java.lang.reflect.Field;
+import java.util.function.BooleanSupplier;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLiquid;
@@ -51,6 +52,7 @@ import vazkii.botania.api.wiki.IWikiProvider;
 import vazkii.botania.api.wiki.WikiHooks;
 import vazkii.botania.client.core.helper.RenderHelper;
 import vazkii.botania.client.lib.LibResources;
+import vazkii.botania.common.Botania;
 import vazkii.botania.common.block.ModBlocks;
 import vazkii.botania.common.block.tile.TileAltar;
 import vazkii.botania.common.block.tile.TileRuneAltar;
@@ -75,6 +77,7 @@ public final class HUDHandler {
 
 	public static final ResourceLocation manaBar = new ResourceLocation(LibResources.GUI_MANA_HUD);
 	static final String LEXICON_SHIFT_HINT = EnumChatFormatting.BOLD + "Shift";
+	static final int MANA_INV_BAR_WIDTH = 182;
 
 	private static final Field REMAINING_HIGHLIGHT_TICKS = ReflectionUtils.findField(GuiIngame.class, LibObfuscation.REMAINING_HIGHLIGHT_TICKS);
 
@@ -86,7 +89,7 @@ public final class HUDHandler {
 		if(event.type == ElementType.HEALTH) {
 			profiler.startSection("botania-hud");
 			ItemStack amulet = PlayerHandler.getPlayerBaubles(mc.thePlayer).getStackInSlot(0);
-			if(amulet != null && amulet.getItem() == ModItems.flightTiara) {
+			if(amulet != null && amulet.getItem() == ModItems.flightTiara && !Botania.dashboardLoaded) {
 				profiler.startSection("flugelTiara");
 				ItemFlightTiara.renderHUD(event.resolution, mc.thePlayer, amulet);
 				profiler.endSection();
@@ -145,7 +148,7 @@ public final class HUDHandler {
 
 			if(mc.currentScreen != null && mc.currentScreen instanceof GuiChat && TileCorporeaIndex.InputHandler.hasNearbyIndexes(mc.thePlayer)) {
 				profiler.startSection("nearIndex");
-				renderNearIndexDisplay(event.resolution);
+				renderWithDashboard(() -> DashboardHud.beginCorporeaHint(event.resolution), () -> renderNearIndexDisplay(event.resolution));
 				profiler.endSection();
 			}
 
@@ -218,18 +221,60 @@ public final class HUDHandler {
 				}
 			}
 
-			if(anyRequest)
-				renderManaInvBar(event.resolution, creative, totalMana, totalMaxMana);
+			int manaBarWidth = anyRequest ? getManaInvBarWidth(creative, totalMana, totalMaxMana) : 0;
+			if(manaBarWidth > 0)
+				renderWithDashboard(() -> DashboardHud.beginManaBar(event.resolution), () -> renderManaInvBar(event.resolution, manaBarWidth));
 
 			profiler.endStartSection("bossBar");
 			BossBarHandler.render(event.resolution);
 			profiler.endStartSection("itemsRemaining");
 			ItemsRemainingRenderHandler.render(event.resolution, event.partialTicks);
+			if(Botania.dashboardLoaded) {
+				profiler.endStartSection("flugelTiara");
+				renderFlightBarLast(event.resolution, player, baubles);
+			}
 			profiler.endSection();
 			profiler.endSection();
 
 			GL11.glColor4f(1F, 1F, 1F, 1F);
 		}
+	}
+
+	/** Draws normally without Dashboard, otherwise only if begin allows it, moved to where the player put the element. */
+	static void renderWithDashboard(BooleanSupplier begin, Runnable draw) {
+		if(!Botania.dashboardLoaded) {
+			draw.run();
+			return;
+		}
+		if(!begin.getAsBoolean())
+			return;
+		try {
+			draw.run();
+		} finally {
+			DashboardHud.endRender();
+		}
+	}
+
+	/**
+	 * With Dashboard, drawn here instead of with the health bar, so it does not move or hide with it. Skipped in
+	 * creative like the health bar, with the blending it has there.
+	 */
+	private static void renderFlightBarLast(ScaledResolution res, EntityPlayer player, InventoryBaubles baubles) {
+		ItemStack amulet = baubles.getStackInSlot(0);
+		if(amulet == null || amulet.getItem() != ModItems.flightTiara || !Minecraft.getMinecraft().playerController.shouldDrawHUD())
+			return;
+
+		renderWithDashboard(() -> DashboardHud.beginFlightBar(res), () -> {
+			GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+			try {
+				GL11.glEnable(GL11.GL_BLEND);
+				GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+				GL11.glEnable(GL11.GL_ALPHA_TEST);
+				ItemFlightTiara.renderHUD(res, player, amulet);
+			} finally {
+				GL11.glPopAttrib();
+			}
+		});
 	}
 
 	private void renderWandModeDisplay(ScaledResolution res) {
@@ -247,31 +292,34 @@ public final class HUDHandler {
 			int x = res.getScaledWidth() / 2 - mc.fontRenderer.getStringWidth(disp) / 2;
 			int y = res.getScaledHeight() - 70;
 
-			GL11.glEnable(GL11.GL_BLEND);
-			GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-			mc.fontRenderer.drawStringWithShadow(disp, x, y, color);
-			GL11.glDisable(GL11.GL_BLEND);
+			renderWithDashboard(() -> DashboardHud.beginWandMode(res), () -> {
+				GL11.glEnable(GL11.GL_BLEND);
+				GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+				mc.fontRenderer.drawStringWithShadow(disp, x, y, color);
+				GL11.glDisable(GL11.GL_BLEND);
+			});
 		}
 		profiler.endSection();
 	}
 
-	static void renderManaInvBar(ScaledResolution res, boolean hasCreative, int totalMana, int totalMaxMana) {
-		Minecraft mc = Minecraft.getMinecraft();
-		int width = 182;
-		int x = res.getScaledWidth() / 2 - width / 2;
-		int y = res.getScaledHeight() - ConfigHandler.manaBarHeight;
-
+	/** 0 if there is nothing to draw. */
+	static int getManaInvBarWidth(boolean hasCreative, int totalMana, int totalMaxMana) {
+		int width = MANA_INV_BAR_WIDTH;
 		if(!hasCreative) {
 			if(totalMaxMana == 0)
 				width = 0;
 			else width *= (double) totalMana / (double) totalMaxMana;
 		}
 
-		if(width == 0) {
-			if(totalMana > 0)
-				width = 1;
-			else return;
-		}
+		if(width == 0 && totalMana > 0)
+			width = 1;
+		return width;
+	}
+
+	static void renderManaInvBar(ScaledResolution res, int width) {
+		Minecraft mc = Minecraft.getMinecraft();
+		int x = res.getScaledWidth() / 2 - MANA_INV_BAR_WIDTH / 2;
+		int y = res.getScaledHeight() - ConfigHandler.manaBarHeight;
 
 		int rgb = Color.HSBtoRGB(0.55F, (float) Math.min(1F, Math.sin(System.currentTimeMillis() / 200D) * 0.5 + 1F), 1F);
 		GL11.glColor4ub((byte) (rgb >> 16), (byte) (rgb >> 8), (byte) rgb, (byte) (255 - (rgb >> 16)));
