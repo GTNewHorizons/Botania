@@ -74,6 +74,7 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 public final class HUDHandler {
 
 	public static final ResourceLocation manaBar = new ResourceLocation(LibResources.GUI_MANA_HUD);
+	static final String LEXICON_SHIFT_HINT = EnumChatFormatting.BOLD + "Shift";
 
 	private static final Field REMAINING_HIGHLIGHT_TICKS = ReflectionUtils.findField(GuiIngame.class, LibObfuscation.REMAINING_HIGHLIGHT_TICKS);
 
@@ -117,8 +118,11 @@ public final class HUDHandler {
 							((IWandHUD) block).renderHUD(mc, event.resolution, mc.theWorld, pos.blockX, pos.blockY, pos.blockZ);
 							profiler.endSection();
 						}
-					} else if(pos != null && equippedStack.getItem() instanceof ILexicon)
-						drawLexiconHUD(mc.thePlayer.getCurrentEquippedItem(), block, pos, event.resolution);
+					} else if(pos != null && equippedStack.getItem() instanceof ILexicon) {
+						LexiconInfo lexiconInfo = getLexiconInfo(equippedStack, block, pos);
+						if(lexiconInfo != null)
+							drawLexiconHUD(lexiconInfo, event.resolution);
+					}
 					if(tile != null && tile instanceof TilePool)
 						renderPoolRecipeHUD(event.resolution, (TilePool) tile, equippedStack);
 				}
@@ -335,7 +339,23 @@ public final class HUDHandler {
 		profiler.endSection();
 	}
 
-	private void drawLexiconHUD(ItemStack stack, Block block, MovingObjectPosition pos, ScaledResolution res) {
+	static final class LexiconInfo {
+		final FontRenderer font;
+		final String text;
+		final String secondLine;
+		final boolean shiftHint;
+
+		LexiconInfo(FontRenderer font, String text, String secondLine) {
+			Minecraft mc = Minecraft.getMinecraft();
+			shiftHint = mc.thePlayer == null || !mc.thePlayer.isSneaking();
+			this.font = shiftHint ? mc.fontRenderer : font;
+			this.text = shiftHint ? "?" : text;
+			this.secondLine = shiftHint ? "" : secondLine;
+		}
+	}
+
+	/** Null if the Lexicon shows nothing for this block. */
+	static LexiconInfo getLexiconInfo(ItemStack stack, Block block, MovingObjectPosition pos) {
 		Minecraft mc = Minecraft.getMinecraft();
 		Profiler profiler = mc.mcProfiler;
 
@@ -344,11 +364,6 @@ public final class HUDHandler {
 		boolean draw = false;
 		String drawStr = "";
 		String secondLine = "";
-
-		GL11.glEnable(GL11.GL_BLEND);
-		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-		int sx = res.getScaledWidth() / 2 - 17;
-		int sy = res.getScaledHeight() / 2 + 2;
 
 		if(block instanceof ILexiconable) {
 			LexiconEntry entry = ((ILexiconable) block).getEntry(mc.theWorld, pos.blockX, pos.blockY, pos.blockZ, mc.thePlayer, mc.thePlayer.getCurrentEquippedItem());
@@ -377,23 +392,29 @@ public final class HUDHandler {
 			profiler.endSection();
 		}
 
-		if(draw) {
-			if(!mc.thePlayer.isSneaking()) {
-				drawStr = "?";
-				secondLine = "";
-				font = mc.fontRenderer;
-			}
+		profiler.endSection();
+		return draw ? new LexiconInfo(font, drawStr, secondLine) : null;
+	}
 
-			RenderItem.getInstance().renderItemIntoGUI(mc.fontRenderer, mc.renderEngine, new ItemStack(ModItems.lexicon), sx, sy);
-			GL11.glDisable(GL11.GL_LIGHTING);
-			font.drawStringWithShadow(drawStr, sx + 10, sy + 8, 0xFFFFFFFF);
-			font.drawStringWithShadow(secondLine, sx + 10, sy + 18, 0xFFAAAAAA);
+	static void drawLexiconHUD(LexiconInfo info, ScaledResolution res) {
+		Minecraft mc = Minecraft.getMinecraft();
+		Profiler profiler = mc.mcProfiler;
 
-			if(!mc.thePlayer.isSneaking()) {
-				GL11.glScalef(0.5F, 0.5F, 1F);
-				mc.fontRenderer.drawStringWithShadow(EnumChatFormatting.BOLD + "Shift", (sx + 10) * 2 - 16, (sy + 8) * 2 + 20, 0xFFFFFFFF);
-				GL11.glScalef(2F, 2F, 1F);
-			}
+		profiler.startSection("lexicon");
+		GL11.glEnable(GL11.GL_BLEND);
+		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+		int sx = res.getScaledWidth() / 2 - 17;
+		int sy = res.getScaledHeight() / 2 + 2;
+
+		RenderItem.getInstance().renderItemIntoGUI(mc.fontRenderer, mc.renderEngine, new ItemStack(ModItems.lexicon), sx, sy);
+		GL11.glDisable(GL11.GL_LIGHTING);
+		info.font.drawStringWithShadow(info.text, sx + 10, sy + 8, 0xFFFFFFFF);
+		info.font.drawStringWithShadow(info.secondLine, sx + 10, sy + 18, 0xFFAAAAAA);
+
+		if(info.shiftHint) {
+			GL11.glScalef(0.5F, 0.5F, 1F);
+			mc.fontRenderer.drawStringWithShadow(LEXICON_SHIFT_HINT, (sx + 10) * 2 - 16, (sy + 8) * 2 + 20, 0xFFFFFFFF);
+			GL11.glScalef(2F, 2F, 1F);
 		}
 
 		GL11.glDisable(GL11.GL_BLEND);

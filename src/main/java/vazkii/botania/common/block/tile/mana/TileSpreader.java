@@ -538,10 +538,21 @@ public class TileSpreader extends TileSimpleInventory implements IManaCollector,
 		return world.func_147447_a(vec3, vec31, par3, !par3, par3);
 	}
 
+	public String getHudName() {
+		return StatCollector.translateToLocal(new ItemStack(ModBlocks.spreader, 1, getBlockMetadata()).getUnlocalizedName().replaceAll("tile.", "tile." + LibResources.PREFIX_MOD) + ".name");
+	}
+
+	/** Null without a receiver. */
+	public ItemStack getReceiverHudStack() {
+		if(receiver == null)
+			return null;
+		TileEntity receiverTile = (TileEntity) receiver;
+		return new ItemStack(worldObj.getBlock(receiverTile.xCoord, receiverTile.yCoord, receiverTile.zCoord), 1, receiverTile.getBlockMetadata());
+	}
+
 	public void renderHUD(Minecraft mc, ScaledResolution res) {
-		String name = StatCollector.translateToLocal(new ItemStack(ModBlocks.spreader, 1, getBlockMetadata()).getUnlocalizedName().replaceAll("tile.", "tile." + LibResources.PREFIX_MOD) + ".name");
 		int color = isRedstone() ? 0xFF0000 : isDreamwood() ? 0xFF00AE :  0x00FF00;
-		HUDHandler.drawSimpleManaHUD(color, knownMana, getMaxMana(), name, res);
+		HUDHandler.drawSimpleManaHUD(color, knownMana, getMaxMana(), getHudName(), res);
 
 		ItemStack lens = getStackInSlot(0);
 		if(lens != null) {
@@ -560,12 +571,11 @@ public class TileSpreader extends TileSimpleInventory implements IManaCollector,
 			GL11.glDisable(GL11.GL_BLEND);
 		}
 
-		if(receiver != null) {
-			TileEntity receiverTile = (TileEntity) receiver;
-			ItemStack recieverStack = new ItemStack(worldObj.getBlock(receiverTile.xCoord, receiverTile.yCoord, receiverTile.zCoord), 1, receiverTile.getBlockMetadata());
+		ItemStack recieverStack = getReceiverHudStack();
+		if(recieverStack != null) {
 			GL11.glEnable(GL11.GL_BLEND);
 			GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-			if(recieverStack != null && recieverStack.getItem() != null) {
+			if(recieverStack.getItem() != null) {
 				String stackName = recieverStack.getDisplayName();
 				int width = 16 + mc.fontRenderer.getStringWidth(stackName) / 2;
 				int x = res.getScaledWidth() / 2 - width;

@@ -94,11 +94,15 @@ public class SubTileSpectrolus extends SubTileGenerating {
 		return LexiconData.spectrolus;
 	}
 
+	public ItemStack getNextWoolStack() {
+		return new ItemStack(Blocks.wool, 1, nextColor);
+	}
+
 	@Override
 	public void renderHUD(Minecraft mc, ScaledResolution res) {
 		super.renderHUD(mc, res);
 
-		ItemStack stack = new ItemStack(Blocks.wool, 1, nextColor);
+		ItemStack stack = getNextWoolStack();
 		int color = getColor();
 
 		GL11.glEnable(GL11.GL_BLEND);
