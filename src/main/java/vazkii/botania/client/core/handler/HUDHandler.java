@@ -47,6 +47,9 @@ import vazkii.botania.api.mana.ICreativeManaProvider;
 import vazkii.botania.api.mana.IManaItem;
 import vazkii.botania.api.mana.IManaUsingItem;
 import vazkii.botania.api.recipe.RecipeManaInfusion;
+import vazkii.botania.api.subtile.SubTileEntity;
+import vazkii.botania.api.subtile.SubTileFunctional;
+import vazkii.botania.api.subtile.SubTileGenerating;
 import vazkii.botania.api.wand.IWandHUD;
 import vazkii.botania.api.wiki.IWikiProvider;
 import vazkii.botania.api.wiki.WikiHooks;
@@ -55,10 +58,17 @@ import vazkii.botania.client.lib.LibResources;
 import vazkii.botania.common.Botania;
 import vazkii.botania.common.block.ModBlocks;
 import vazkii.botania.common.block.tile.TileAltar;
+import vazkii.botania.common.block.tile.TileBrewery;
+import vazkii.botania.common.block.tile.TileCraftCrate;
+import vazkii.botania.common.block.tile.TileEnchanter;
+import vazkii.botania.common.block.tile.TileHourglass;
 import vazkii.botania.common.block.tile.TileRuneAltar;
+import vazkii.botania.common.block.tile.TileSpecialFlower;
 import vazkii.botania.common.block.tile.corporea.TileCorporeaCrystalCube;
 import vazkii.botania.common.block.tile.corporea.TileCorporeaIndex;
 import vazkii.botania.common.block.tile.mana.TilePool;
+import vazkii.botania.common.block.tile.mana.TileSpreader;
+import vazkii.botania.common.block.tile.mana.TileTurntable;
 import vazkii.botania.common.core.handler.ConfigHandler;
 import vazkii.botania.common.item.ItemCraftingHalo;
 import vazkii.botania.common.item.ItemSextant;
@@ -118,13 +128,13 @@ public final class HUDHandler {
 
 						if(block instanceof IWandHUD) {
 							profiler.startSection("wandItem");
-							((IWandHUD) block).renderHUD(mc, event.resolution, mc.theWorld, pos.blockX, pos.blockY, pos.blockZ);
+							renderWandHUD((IWandHUD) block, tile, pos, event.resolution);
 							profiler.endSection();
 						}
 					} else if(pos != null && equippedStack.getItem() instanceof ILexicon) {
 						LexiconInfo lexiconInfo = getLexiconInfo(equippedStack, block, pos);
 						if(lexiconInfo != null)
-							drawLexiconHUD(lexiconInfo, event.resolution);
+							renderWithDashboard(() -> DashboardHud.beginLexicon(event.resolution), () -> drawLexiconHUD(lexiconInfo, event.resolution));
 					}
 					if(tile != null && tile instanceof TilePool) {
 						TilePool pool = (TilePool) tile;
@@ -275,6 +285,36 @@ public final class HUDHandler {
 				GL11.glPopAttrib();
 			}
 		});
+	}
+
+	/** Blocks from other mods have their own layout, so they are drawn without Dashboard. */
+	private static void renderWandHUD(IWandHUD block, TileEntity tile, MovingObjectPosition pos, ScaledResolution res) {
+		Minecraft mc = Minecraft.getMinecraft();
+		Runnable draw = () -> block.renderHUD(mc, res, mc.theWorld, pos.blockX, pos.blockY, pos.blockZ);
+		if(isWandManaTile(tile))
+			renderWithDashboard(() -> DashboardHud.beginWandMana(res), draw);
+		else if(isWandBlockTile(tile))
+			renderWithDashboard(() -> DashboardHud.beginWandBlock(res), draw);
+		else draw.run();
+	}
+
+	private static boolean isWandManaTile(TileEntity tile) {
+		if(tile instanceof TileSpecialFlower) {
+			SubTileEntity subTile = ((TileSpecialFlower) tile).getSubTile();
+			return subTile instanceof SubTileGenerating || subTile instanceof SubTileFunctional;
+		}
+		return tile instanceof TilePool || tile instanceof TileSpreader;
+	}
+
+	/** Only while they show something. */
+	private static boolean isWandBlockTile(TileEntity tile) {
+		if(tile instanceof TileHourglass)
+			return ((TileHourglass) tile).getStackInSlot(0) != null;
+		if(tile instanceof TileBrewery)
+			return ((TileBrewery) tile).isShowingHudProgress();
+		if(tile instanceof TileEnchanter)
+			return ((TileEnchanter) tile).isShowingHudProgress();
+		return tile instanceof TileCraftCrate || tile instanceof TileTurntable;
 	}
 
 	private void renderWandModeDisplay(ScaledResolution res) {

@@ -245,16 +245,17 @@ public class TileBrewery extends TileSimpleInventory implements ISidedInventory,
 		return !isFull();
 	}
 
+	/** While brewing, which also means there is a recipe. */
+	public boolean isShowingHudProgress() {
+		return getManaCost() > 0;
+	}
+
 	public void renderHUD(Minecraft mc, ScaledResolution res) {
-		int manaToGet = getManaCost();
-		if(manaToGet > 0) {
+		if(isShowingHudProgress()) {
 			int x = res.getScaledWidth() / 2 + 20;
 			int y = res.getScaledHeight() / 2 - 8;
 
-			if(recipe == null)
-				return;
-
-			RenderHelper.renderProgressPie(x, y, (float) mana / (float) manaToGet, recipe.getOutput(getStackInSlot(0)));
+			RenderHelper.renderProgressPie(x, y, (float) mana / (float) getManaCost(), recipe.getOutput(getStackInSlot(0)));
 		}
 	}
 
