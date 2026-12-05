@@ -172,7 +172,7 @@ public final class HUDHandler {
 
 			if(MultiblockRenderHandler.currentMultiblock != null && MultiblockRenderHandler.anchor == null) {
 				profiler.startSection("multiblockRightClick");
-				renderAnchorHint(event.resolution);
+				renderWithDashboard(() -> DashboardHud.beginMultiblockAnchor(event.resolution), () -> renderAnchorHint(event.resolution));
 				profiler.endSection();
 			}
 

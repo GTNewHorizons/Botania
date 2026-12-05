@@ -41,7 +41,8 @@ public final class ItemsRemainingRenderHandler {
 			int pos = maxTicks - ticks;
 			int start = maxTicks - leaveTicks;
 			float alpha = ticks + partTicks > start ? 1F : (ticks + partTicks) / start;
-			render(resolution, stack, cachedText, Math.max(0, pos - leaveTicks), alpha);
+			HUDHandler.renderWithDashboard(() -> DashboardHud.beginItemsRemaining(resolution),
+				() -> render(resolution, stack, cachedText, Math.max(0, pos - leaveTicks), alpha));
 		}
 	}
 
