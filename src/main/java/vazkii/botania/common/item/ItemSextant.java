@@ -131,33 +131,40 @@ public class ItemSextant extends ItemMod {
 
 	@SideOnly(Side.CLIENT)
 	public static void renderHUD(ScaledResolution resolution, EntityPlayer player, ItemStack stack) {
+		if(isShowingRadius(player, stack))
+			renderRadius(resolution, calculateRadius(stack, player));
+	}
+
+	/** After 10 ticks of use. */
+	public static boolean isShowingRadius(EntityPlayer player, ItemStack stack) {
 		ItemStack onUse = player.getItemInUse();
 		int time = player.getItemInUseCount();
+		return onUse == stack && stack.getItem().getMaxItemUseDuration(stack) - time >= 10;
+	}
 
-		if(onUse == stack && stack.getItem().getMaxItemUseDuration(stack) - time >= 10) {
-			double radius = calculateRadius(stack, player);
-			FontRenderer font = Minecraft.getMinecraft().fontRenderer;
-			int x = resolution.getScaledWidth() / 2 + 30;
-			int y = resolution.getScaledHeight() / 2;
+	@SideOnly(Side.CLIENT)
+	public static void renderRadius(ScaledResolution resolution, double radius) {
+		FontRenderer font = Minecraft.getMinecraft().fontRenderer;
+		int x = resolution.getScaledWidth() / 2 + 30;
+		int y = resolution.getScaledHeight() / 2;
 
-			String s = "" + (int) radius;
-			font.drawStringWithShadow(s, x - font.getStringWidth(s) / 2, y - 4, 0xFFFFFF);
+		String s = "" + (int) radius;
+		font.drawStringWithShadow(s, x - font.getStringWidth(s) / 2, y - 4, 0xFFFFFF);
 
-			if(radius > 0) {
-				radius += 4;
-				GL11.glDisable(GL11.GL_TEXTURE_2D);
-				GL11.glLineWidth(3F);
-				GL11.glBegin(GL11.GL_LINE_STRIP);
-				GL11.glColor4f(0F, 1F, 1F, 1F);
-				for(int i = 0; i < 361; i++) {
-					float radian = (float) (i * Math.PI / 180);
-					double xp = x + Math.cos(radian) * radius;
-					double yp = y + Math.sin(radian) * radius;
-					GL11.glVertex2d(xp, yp);
-				}
-				GL11.glEnd();
-				GL11.glEnable(GL11.GL_TEXTURE_2D);
+		if(radius > 0) {
+			radius += 4;
+			GL11.glDisable(GL11.GL_TEXTURE_2D);
+			GL11.glLineWidth(3F);
+			GL11.glBegin(GL11.GL_LINE_STRIP);
+			GL11.glColor4f(0F, 1F, 1F, 1F);
+			for(int i = 0; i < 361; i++) {
+				float radian = (float) (i * Math.PI / 180);
+				double xp = x + Math.cos(radian) * radius;
+				double yp = y + Math.sin(radian) * radius;
+				GL11.glVertex2d(xp, yp);
 			}
+			GL11.glEnd();
+			GL11.glEnable(GL11.GL_TEXTURE_2D);
 		}
 	}
 

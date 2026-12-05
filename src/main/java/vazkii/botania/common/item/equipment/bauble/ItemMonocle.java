@@ -67,41 +67,54 @@ public class ItemMonocle extends ItemBauble implements IBurstViewerBauble, ICosm
 		}
 	}
 
+	/** The redstone component's item and its power or setting. */
+	public static final class HudInfo {
+		public final ItemStack stack;
+		public final String text;
+
+		public HudInfo(ItemStack stack, String text) {
+			this.stack = stack;
+			this.text = text;
+		}
+	}
+
 	@SideOnly(Side.CLIENT)
 	public static void renderHUD(ScaledResolution resolution, EntityPlayer player) {
-		Minecraft mc = Minecraft.getMinecraft();
-		MovingObjectPosition pos = mc.objectMouseOver;
+		HudInfo info = getHudInfo(player);
+		if(info != null)
+			renderHUD(resolution, info);
+	}
+
+	/** Null unless looking at redstone wire, a repeater or a comparator. */
+	@SideOnly(Side.CLIENT)
+	public static HudInfo getHudInfo(EntityPlayer player) {
+		MovingObjectPosition pos = Minecraft.getMinecraft().objectMouseOver;
 		if(pos == null)
-			return;
+			return null;
 		Block block = player.worldObj.getBlock(pos.blockX, pos.blockY, pos.blockZ);
 		int meta = player.worldObj.getBlockMetadata(pos.blockX, pos.blockY, pos.blockZ);
 		player.worldObj.getTileEntity(pos.blockX, pos.blockY, pos.blockZ);
 
-		ItemStack dispStack = null;
-		String text = "";
+		if(block == Blocks.redstone_wire)
+			return new HudInfo(new ItemStack(Items.redstone), EnumChatFormatting.RED + "" + meta);
+		if(block == Blocks.unpowered_repeater || block == Blocks.powered_repeater)
+			return new HudInfo(new ItemStack(Items.repeater), "" + (((meta & 12) >> 2) + 1));
+		if(block == Blocks.unpowered_comparator || block == Blocks.powered_comparator)
+			return new HudInfo(new ItemStack(Items.comparator), (meta & 4) == 4 ? "-" : "+");
+		return null;
+	}
 
-		if(block == Blocks.redstone_wire) {
-			dispStack = new ItemStack(Items.redstone);
-			text = EnumChatFormatting.RED + "" + meta;
-		} else if(block == Blocks.unpowered_repeater || block == Blocks.powered_repeater) {
-			dispStack = new ItemStack(Items.repeater);
-			text = "" + (((meta & 12) >> 2) + 1);
-		} else if(block == Blocks.unpowered_comparator || block == Blocks.powered_comparator) {
-			dispStack = new ItemStack(Items.comparator);
-			text = (meta & 4) == 4 ? "-" : "+";
-		}
-
-		if(dispStack == null)
-			return;
-
+	@SideOnly(Side.CLIENT)
+	public static void renderHUD(ScaledResolution resolution, HudInfo info) {
+		Minecraft mc = Minecraft.getMinecraft();
 		int x = resolution.getScaledWidth() / 2 + 15;
 		int y = resolution.getScaledHeight() / 2 - 8;
 
 		net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
-		RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, dispStack, x, y);
+		RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, info.stack, x, y);
 		net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
 
-		mc.fontRenderer.drawStringWithShadow(text, x + 20, y + 4, 0xFFFFFF);
+		mc.fontRenderer.drawStringWithShadow(info.text, x + 20, y + 4, 0xFFFFFF);
 	}
 
 	public static boolean hasMonocle(EntityPlayer player) {

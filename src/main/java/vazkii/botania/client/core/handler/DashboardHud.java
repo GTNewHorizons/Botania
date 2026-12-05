@@ -45,9 +45,12 @@ import vazkii.botania.common.block.tile.mana.TilePool;
 import vazkii.botania.common.block.tile.mana.TileSpreader;
 import vazkii.botania.common.block.tile.mana.TileTurntable;
 import vazkii.botania.common.core.handler.ConfigHandler;
+import vazkii.botania.common.item.ItemCraftingHalo;
+import vazkii.botania.common.item.ItemSextant;
 import vazkii.botania.common.item.ItemTwigWand;
 import vazkii.botania.common.item.ModItems;
 import vazkii.botania.common.item.equipment.bauble.ItemFlightTiara;
+import vazkii.botania.common.item.equipment.bauble.ItemMonocle;
 import vazkii.botania.common.lexicon.LexiconData;
 
 /** The only class using Dashboard, so only call it while Dashboard is loaded. */
@@ -65,6 +68,7 @@ public final class DashboardHud {
 	private static final int SAMPLE_POOL_MANA = 500_000;
 	private static final int SAMPLE_POOL_MAX_MANA = 1_000_000;
 	private static final int SAMPLE_CUBE_COUNT = 64;
+	private static final double SAMPLE_SEXTANT_RADIUS = 12;
 
 	private static final HudElement MANA_BAR = new HudElement("botania:mana_bar", (screenWidth, screenHeight) ->
 		new HudBounds(screenWidth / 2 - MANA_BAR_WIDTH / 2, screenHeight - ConfigHandler.manaBarHeight, MANA_BAR_WIDTH, 5));
@@ -91,6 +95,12 @@ public final class DashboardHud {
 
 	private static final HudElement CRYSTAL_CUBE = new HudElement("botania:crystal_cube", DashboardHud::getCrystalCubeBounds);
 
+	private static final HudElement CRAFTING_HALO = new HudElement("botania:crafting_halo", DashboardHud::getCraftingHaloBounds);
+
+	private static final HudElement SEXTANT = new HudElement("botania:sextant", DashboardHud::getSextantBounds);
+
+	private static final HudElement MONOCLE = new HudElement("botania:monocle", DashboardHud::getMonocleBounds);
+
 	private static ItemStack sampleTiara;
 	private static ItemStack sampleSkull;
 	private static String samplePoolName;
@@ -98,6 +108,11 @@ public final class DashboardHud {
 	private static ItemStack sampleIronIngot;
 	private static ItemStack sampleManasteel;
 	private static TileAltar sampleAltar;
+	private static ItemCraftingHalo.HudInfo sampleHaloInfo;
+	private static ItemMonocle.HudInfo sampleMonocleInfo;
+
+	private static ItemCraftingHalo.HudInfo haloInfo;
+	private static double sextantRadius;
 
 	private DashboardHud() {}
 
@@ -112,6 +127,10 @@ public final class DashboardHud {
 		sampleAltar = new TileAltar();
 		for(int i = 0; i < 4; i++)
 			sampleAltar.setInventorySlotContents(i, new ItemStack(ModItems.petal, 1, i));
+		ItemStack planks = new ItemStack(Blocks.planks);
+		ItemStack table = new ItemStack(Blocks.crafting_table);
+		sampleHaloInfo = new ItemCraftingHalo.HudInfo(new ItemStack[] { planks, planks, null, planks, planks, null, null, null, null, table }, table.getDisplayName(), false);
+		sampleMonocleInfo = new ItemMonocle.HudInfo(new ItemStack(Items.redstone), EnumChatFormatting.RED + "15");
 
 		setSample(MANA_BAR, () -> HUDHandler.renderManaInvBar(HudRegistry.getResolution(), true, 0, 0));
 		MANA_BAR.setPreviewOnTop();
@@ -125,9 +144,12 @@ public final class DashboardHud {
 		setSample(POOL_RECIPE, () -> HUDHandler.renderPoolRecipeHUD(HudRegistry.getResolution(), sampleIronIngot, sampleManasteel, true));
 		setSample(ALTAR_RECIPE, () -> sampleAltar.renderHUD(Minecraft.getMinecraft(), HudRegistry.getResolution()));
 		setSample(CRYSTAL_CUBE, () -> HUDHandler.renderCrystalCubeHUD(HudRegistry.getResolution(), sampleManasteel, SAMPLE_CUBE_COUNT));
+		setSample(CRAFTING_HALO, () -> ItemCraftingHalo.renderHUD(HudRegistry.getResolution(), sampleHaloInfo));
+		setSample(SEXTANT, () -> ItemSextant.renderRadius(HudRegistry.getResolution(), SAMPLE_SEXTANT_RADIUS));
+		setSample(MONOCLE, () -> ItemMonocle.renderHUD(HudRegistry.getResolution(), sampleMonocleInfo));
 
 		for(HudElement element : new HudElement[] { MANA_BAR, FLIGHT_BAR, BOSS_BAR, WAND_MODE, CORPOREA_HINT, WAND_MANA, WAND_BLOCK, LEXICON,
-			POOL_RECIPE, ALTAR_RECIPE, CRYSTAL_CUBE })
+			POOL_RECIPE, ALTAR_RECIPE, CRYSTAL_CUBE, CRAFTING_HALO, SEXTANT, MONOCLE })
 			HudRegistry.register(element);
 	}
 
@@ -175,6 +197,20 @@ public final class DashboardHud {
 
 	public static boolean beginCrystalCube(ScaledResolution resolution) {
 		return HudRegistry.beginRender(CRYSTAL_CUBE, resolution);
+	}
+
+	public static boolean beginCraftingHalo(ScaledResolution resolution, ItemCraftingHalo.HudInfo info) {
+		haloInfo = info;
+		return HudRegistry.beginRender(CRAFTING_HALO, resolution);
+	}
+
+	public static boolean beginSextant(ScaledResolution resolution, double radius) {
+		sextantRadius = radius;
+		return HudRegistry.beginRender(SEXTANT, resolution);
+	}
+
+	public static boolean beginMonocle(ScaledResolution resolution) {
+		return HudRegistry.beginRender(MONOCLE, resolution);
 	}
 
 	public static void endRender() {
@@ -414,6 +450,55 @@ public final class DashboardHud {
 		FontRenderer font = Minecraft.getMinecraft().fontRenderer;
 		int textWidth = Math.max(font.getStringWidth(target.getDisplayName()), font.getStringWidth(count + "x"));
 		return new HudBounds(screenWidth / 2 + 6, screenHeight / 2 - 14, textWidth + 28, 26);
+	}
+
+	/** The crafting table segment's box, or the recipe grid with up to two lines above it, reaching 122 above the crosshair. */
+	private static HudBounds getCraftingHaloBounds(int screenWidth, int screenHeight) {
+		ItemCraftingHalo.HudInfo info = CRAFTING_HALO.isCurrentlyShowing() && haloInfo != null ? haloInfo : sampleHaloInfo;
+		int centerX = screenWidth / 2;
+		int centerY = screenHeight / 2;
+		Area area = new Area();
+		if(info.recipe == null) {
+			int width = Minecraft.getMinecraft().fontRenderer.getStringWidth(info.label);
+			area.add(centerX - width / 2 - 6, centerY - 71, width + 12, 43);
+		} else {
+			if(info.recipe[9] != null)
+				area.add(centerX - 51, centerY - 96, 102, 66);
+			int labelY = centerY - 110;
+			if(info.cantCraft) {
+				area.addCenteredText(centerX, labelY, ItemCraftingHalo.getCantCraftWarning());
+				labelY -= 12;
+			}
+			area.addCenteredText(centerX, labelY, info.label);
+		}
+		return area.toBounds();
+	}
+
+	/** The radius number with the circle around it, right of the crosshair. */
+	private static HudBounds getSextantBounds(int screenWidth, int screenHeight) {
+		double radius = SEXTANT.isCurrentlyShowing() ? sextantRadius : SAMPLE_SEXTANT_RADIUS;
+		int centerX = screenWidth / 2 + 30;
+		int centerY = screenHeight / 2;
+		Area area = new Area().addCenteredText(centerX, centerY - 4, "" + (int) radius);
+		if(radius > 0) {
+			// Drawn 4 further out, with a 3 pixel wide line
+			int outer = (int) Math.ceil(radius + 4) + 2;
+			area.add(centerX - outer, centerY - outer, outer * 2, outer * 2);
+		}
+		return area.toBounds();
+	}
+
+	private static HudBounds getMonocleBounds(int screenWidth, int screenHeight) {
+		ItemMonocle.HudInfo info = null;
+		EntityPlayer player = Minecraft.getMinecraft().thePlayer;
+		if(MONOCLE.isCurrentlyShowing() && player != null)
+			info = ItemMonocle.getHudInfo(player);
+		if(info == null)
+			info = sampleMonocleInfo;
+
+		int x = screenWidth / 2 + 15;
+		int y = screenHeight / 2 - 8;
+		return new Area().add(x, y, ITEM_SIZE, ITEM_SIZE).addText(x + 20, y + 4, info.text).toBounds();
 	}
 
 	private static TileEntity getLookedAtTile() {

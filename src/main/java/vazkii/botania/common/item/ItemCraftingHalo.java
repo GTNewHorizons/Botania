@@ -519,15 +519,53 @@ public class ItemCraftingHalo extends ItemMod implements ICraftAchievement {
 		return glowTexture;
 	}
 
+	/** What the HUD shows for the looked at segment. */
+	public static final class HudInfo {
+		/** Null for the crafting table segment. */
+		public final ItemStack[] recipe;
+		public final String label;
+		public final boolean cantCraft;
+
+		public HudInfo(ItemStack[] recipe, String label, boolean cantCraft) {
+			this.recipe = recipe;
+			this.label = label;
+			this.cantCraft = cantCraft;
+		}
+	}
+
+	@SideOnly(Side.CLIENT)
+	public static HudInfo getHudInfo(EntityPlayer player, ItemStack stack) {
+		int slot = getSegmentLookedAt(stack, player);
+		if(slot == 0)
+			return new HudInfo(null, craftingTable.getDisplayName(), false);
+
+		ItemStack[] recipe = getCraftingItems(stack, slot);
+		String label = StatCollector.translateToLocal("botaniamisc.unsetRecipe");
+		boolean setRecipe = false;
+
+		if(recipe[9] == null)
+			recipe = getCraftingItems(stack, SEGMENTS);
+		else {
+			label = recipe[9].getDisplayName();
+			setRecipe = true;
+		}
+
+		return new HudInfo(recipe, label, setRecipe && !canCraft(player, recipe, getFakeInv(player)));
+	}
+
 	@SideOnly(Side.CLIENT)
 	public static void renderHUD(ScaledResolution resolution, EntityPlayer player, ItemStack stack) {
+		renderHUD(resolution, getHudInfo(player, stack));
+	}
+
+	@SideOnly(Side.CLIENT)
+	public static void renderHUD(ScaledResolution resolution, HudInfo info) {
 		Minecraft mc = Minecraft.getMinecraft();
-		int slot = getSegmentLookedAt(stack, player);
 		GL11.glEnable(GL11.GL_BLEND);
 		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
 
-		if(slot == 0) {
-			String name = craftingTable.getDisplayName();
+		if(info.recipe == null) {
+			String name = info.label;
 			int l = mc.fontRenderer.getStringWidth(name);
 			int x = resolution.getScaledWidth() / 2 - l / 2;
 			int y = resolution.getScaledHeight() / 2 - 65;
@@ -540,24 +578,11 @@ public class ItemCraftingHalo extends ItemMod implements ICraftAchievement {
 			net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
 
 			mc.fontRenderer.drawStringWithShadow(name, x, y, 0xFFFFFF);
-		} else {
-			ItemStack[] recipe = getCraftingItems(stack, slot);
-			String label = StatCollector.translateToLocal("botaniamisc.unsetRecipe");
-			boolean setRecipe = false;
-
-			if(recipe[9] == null)
-				recipe = getCraftingItems(stack, SEGMENTS);
-			else {
-				label = recipe[9].getDisplayName();
-				setRecipe = true;
-			}
-
-			renderRecipe(resolution, label, recipe, player, setRecipe);
-		}
+		} else renderRecipe(resolution, info.label, info.recipe, info.cantCraft);
 	}
 
 	@SideOnly(Side.CLIENT)
-	public static void renderRecipe(ScaledResolution resolution, String label, ItemStack[] recipe, EntityPlayer player, boolean setRecipe) {
+	public static void renderRecipe(ScaledResolution resolution, String label, ItemStack[] recipe, boolean cantCraft) {
 		Minecraft mc = Minecraft.getMinecraft();
 
 		if(recipe[9] != null) {
@@ -590,13 +615,17 @@ public class ItemCraftingHalo extends ItemMod implements ICraftAchievement {
 		}
 
 		int yoff = 110;
-		if(setRecipe && !canCraft(player, recipe, getFakeInv(player))) {
-			String warning = EnumChatFormatting.RED + StatCollector.translateToLocal("botaniamisc.cantCraft");
+		if(cantCraft) {
+			String warning = getCantCraftWarning();
 			mc.fontRenderer.drawStringWithShadow(warning, resolution.getScaledWidth() / 2 - mc.fontRenderer.getStringWidth(warning) / 2, resolution.getScaledHeight() / 2 - yoff, 0xFFFFFF);
 			yoff += 12;
 		}
 
 		mc.fontRenderer.drawStringWithShadow(label, resolution.getScaledWidth() / 2 - mc.fontRenderer.getStringWidth(label) / 2, resolution.getScaledHeight() / 2 - yoff, 0xFFFFFF);
+	}
+
+	public static String getCantCraftWarning() {
+		return EnumChatFormatting.RED + StatCollector.translateToLocal("botaniamisc.cantCraft");
 	}
 
 	@Override
