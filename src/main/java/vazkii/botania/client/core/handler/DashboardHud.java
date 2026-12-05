@@ -69,6 +69,7 @@ public final class DashboardHud {
 	private static final int SAMPLE_POOL_MAX_MANA = 1_000_000;
 	private static final int SAMPLE_CUBE_COUNT = 64;
 	private static final double SAMPLE_SEXTANT_RADIUS = 12;
+	private static final int SAMPLE_ITEMS_REMAINING = 200;
 
 	private static final HudElement MANA_BAR = new HudElement("botania:mana_bar", (screenWidth, screenHeight) ->
 		new HudBounds(screenWidth / 2 - MANA_BAR_WIDTH / 2, screenHeight - ConfigHandler.manaBarHeight, MANA_BAR_WIDTH, 5));
@@ -101,6 +102,11 @@ public final class DashboardHud {
 
 	private static final HudElement MONOCLE = new HudElement("botania:monocle", DashboardHud::getMonocleBounds);
 
+	private static final HudElement ITEMS_REMAINING = new HudElement("botania:items_remaining", DashboardHud::getItemsRemainingBounds);
+
+	private static final HudElement MULTIBLOCK_ANCHOR = new HudElement("botania:multiblock_anchor", (screenWidth, screenHeight) ->
+		new Area().addCenteredText(screenWidth / 2, screenHeight / 2 - 30, HUDHandler.getAnchorHint()).toBounds());
+
 	private static ItemStack sampleTiara;
 	private static ItemStack sampleSkull;
 	private static String samplePoolName;
@@ -110,6 +116,8 @@ public final class DashboardHud {
 	private static TileAltar sampleAltar;
 	private static ItemCraftingHalo.HudInfo sampleHaloInfo;
 	private static ItemMonocle.HudInfo sampleMonocleInfo;
+	private static ItemStack sampleDirt;
+	private static String sampleItemsText;
 
 	private static ItemCraftingHalo.HudInfo haloInfo;
 	private static double sextantRadius;
@@ -131,6 +139,8 @@ public final class DashboardHud {
 		ItemStack table = new ItemStack(Blocks.crafting_table);
 		sampleHaloInfo = new ItemCraftingHalo.HudInfo(new ItemStack[] { planks, planks, null, planks, planks, null, null, null, null, table }, table.getDisplayName(), false);
 		sampleMonocleInfo = new ItemMonocle.HudInfo(new ItemStack(Items.redstone), EnumChatFormatting.RED + "15");
+		sampleDirt = new ItemStack(Blocks.dirt);
+		sampleItemsText = ItemsRemainingRenderHandler.getText(sampleDirt, SAMPLE_ITEMS_REMAINING);
 
 		setSample(MANA_BAR, () -> HUDHandler.renderManaInvBar(HudRegistry.getResolution(), true, 0, 0));
 		MANA_BAR.setPreviewOnTop();
@@ -147,9 +157,11 @@ public final class DashboardHud {
 		setSample(CRAFTING_HALO, () -> ItemCraftingHalo.renderHUD(HudRegistry.getResolution(), sampleHaloInfo));
 		setSample(SEXTANT, () -> ItemSextant.renderRadius(HudRegistry.getResolution(), SAMPLE_SEXTANT_RADIUS));
 		setSample(MONOCLE, () -> ItemMonocle.renderHUD(HudRegistry.getResolution(), sampleMonocleInfo));
+		setSample(ITEMS_REMAINING, () -> ItemsRemainingRenderHandler.render(HudRegistry.getResolution(), sampleDirt, sampleItemsText, 0, 1F));
+		setSample(MULTIBLOCK_ANCHOR, () -> HUDHandler.renderAnchorHint(HudRegistry.getResolution()));
 
 		for(HudElement element : new HudElement[] { MANA_BAR, FLIGHT_BAR, BOSS_BAR, WAND_MODE, CORPOREA_HINT, WAND_MANA, WAND_BLOCK, LEXICON,
-			POOL_RECIPE, ALTAR_RECIPE, CRYSTAL_CUBE, CRAFTING_HALO, SEXTANT, MONOCLE })
+			POOL_RECIPE, ALTAR_RECIPE, CRYSTAL_CUBE, CRAFTING_HALO, SEXTANT, MONOCLE, ITEMS_REMAINING, MULTIBLOCK_ANCHOR })
 			HudRegistry.register(element);
 	}
 
@@ -211,6 +223,14 @@ public final class DashboardHud {
 
 	public static boolean beginMonocle(ScaledResolution resolution) {
 		return HudRegistry.beginRender(MONOCLE, resolution);
+	}
+
+	public static boolean beginItemsRemaining(ScaledResolution resolution) {
+		return HudRegistry.beginRender(ITEMS_REMAINING, resolution);
+	}
+
+	public static boolean beginMultiblockAnchor(ScaledResolution resolution) {
+		return HudRegistry.beginRender(MULTIBLOCK_ANCHOR, resolution);
 	}
 
 	public static void endRender() {
@@ -499,6 +519,15 @@ public final class DashboardHud {
 		int x = screenWidth / 2 + 15;
 		int y = screenHeight / 2 - 8;
 		return new Area().add(x, y, ITEM_SIZE, ITEM_SIZE).addText(x + 20, y + 4, info.text).toBounds();
+	}
+
+	/** The item with the count right of it, where it rests before sliding away while fading out. */
+	private static HudBounds getItemsRemainingBounds(int screenWidth, int screenHeight) {
+		boolean showing = ITEMS_REMAINING.isCurrentlyShowing() && ItemsRemainingRenderHandler.isShowing();
+		String text = showing ? ItemsRemainingRenderHandler.getText() : sampleItemsText;
+		int x = screenWidth / 2 + 10;
+		int y = screenHeight / 2;
+		return new Area().add(x, y, ITEM_SIZE, ITEM_SIZE).addText(x + 20, y + 6, text).toBounds();
 	}
 
 	private static TileEntity getLookedAtTile() {

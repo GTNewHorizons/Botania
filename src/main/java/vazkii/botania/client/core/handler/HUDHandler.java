@@ -151,8 +151,7 @@ public final class HUDHandler {
 
 			if(MultiblockRenderHandler.currentMultiblock != null && MultiblockRenderHandler.anchor == null) {
 				profiler.startSection("multiblockRightClick");
-				String s = StatCollector.translateToLocal("botaniamisc.rightClickToAnchor");
-				mc.fontRenderer.drawStringWithShadow(s, event.resolution.getScaledWidth() / 2 - mc.fontRenderer.getStringWidth(s) / 2, event.resolution.getScaledHeight() / 2 - 30, 0xFFFFFF);
+				renderAnchorHint(event.resolution);
 				profiler.endSection();
 			}
 
@@ -425,6 +424,16 @@ public final class HUDHandler {
 		GL11.glDisable(GL11.GL_BLEND);
 		GL11.glColor4f(1F, 1F, 1F, 1F);
 		profiler.endSection();
+	}
+
+	static String getAnchorHint() {
+		return StatCollector.translateToLocal("botaniamisc.rightClickToAnchor");
+	}
+
+	static void renderAnchorHint(ScaledResolution res) {
+		Minecraft mc = Minecraft.getMinecraft();
+		String s = getAnchorHint();
+		mc.fontRenderer.drawStringWithShadow(s, res.getScaledWidth() / 2 - mc.fontRenderer.getStringWidth(s) / 2, res.getScaledHeight() / 2 - 30, 0xFFFFFF);
 	}
 
 	static void renderNearIndexDisplay(ScaledResolution res) {
