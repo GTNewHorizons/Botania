@@ -346,18 +346,34 @@ public class TileAltar extends TileSimpleInventory implements ISidedInventory, I
 		return hasLava;
 	}
 
-	public void renderHUD(Minecraft mc, ScaledResolution res) {
-		int xc = res.getScaledWidth() / 2;
-		int yc = res.getScaledHeight() / 2;
-
-		float angle = -90;
-		int radius = 24;
+	public int getHudItemCount() {
 		int amt = 0;
 		for(int i = 0; i < getSizeInventory(); i++) {
 			if(getStackInSlot(i) == null)
 				break;
 			amt++;
 		}
+		return amt;
+	}
+
+	public boolean hasHudRecipe() {
+		for(RecipePetals recipe : BotaniaAPI.petalRecipes)
+			if(recipe.matches(this))
+				return true;
+		return false;
+	}
+
+	public boolean showsRefillHint() {
+		return recipeKeepTicks > 0 && hasWater;
+	}
+
+	public void renderHUD(Minecraft mc, ScaledResolution res) {
+		int xc = res.getScaledWidth() / 2;
+		int yc = res.getScaledHeight() / 2;
+
+		float angle = -90;
+		int radius = 24;
+		int amt = getHudItemCount();
 
 		if(amt > 0) {
 			float anglePer = 360F / amt;
@@ -388,7 +404,7 @@ public class TileAltar extends TileSimpleInventory implements ISidedInventory, I
 				angle += anglePer;
 			}
 			net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
-		} else if(recipeKeepTicks > 0 && hasWater) {
+		} else if(showsRefillHint()) {
 			String s = StatCollector.translateToLocal("botaniamisc.altarRefill0");
 			mc.fontRenderer.drawStringWithShadow(s, xc - mc.fontRenderer.getStringWidth(s) / 2, yc + 10, 0xFFFFFF);
 			s = StatCollector.translateToLocal("botaniamisc.altarRefill1");

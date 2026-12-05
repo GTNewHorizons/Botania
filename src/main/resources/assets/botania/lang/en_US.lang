@@ -211,6 +211,37 @@ botania.triggers.manaContains=Contains Mana
 botania.triggers.manaFull=Mana Full
 botania.triggers.runeAltarCanCraft=Altar Can Craft
 
+# DASHBOARD INTEGRATION
+dashboard.element.botania.mana_bar=Mana Bar
+dashboard.element.botania.mana_bar.own_settings=Botania config > manaBar.height
+dashboard.element.botania.flight_bar=Flügel Tiara Flight Bar
+dashboard.element.botania.flight_bar.own_settings=Botania config > flightBar.height / flightBarBreath.height
+dashboard.element.botania.boss_bar=Botania Boss Bar
+dashboard.element.botania.wand_mode=Wand Mode
+dashboard.element.botania.corporea_hint=Corporea Index Hint
+dashboard.element.botania.wand_mana=Wand Mana Info
+dashboard.element.botania.wand_mana.description=Shows a Mana Pool's, Mana Spreader's or flower's mana while holding a Wand of the Forest
+dashboard.element.botania.wand_block=Wand Block Info
+dashboard.element.botania.wand_block.description=Shows the state of a Hovering Hourglass, Botanical Brewery,\nMana Enchanter, Crafty Crate or Spreader Turntable while holding a Wand of the Forest
+dashboard.element.botania.lexicon=Lexicon Info
+dashboard.element.botania.lexicon.description=Shows the Lexica Botania entry of the block you look at while holding the Lexicon
+dashboard.element.botania.pool_recipe=Mana Pool Recipe
+dashboard.element.botania.pool_recipe.description=Shows what the held item turns into when looking at a Mana Pool
+dashboard.element.botania.altar_recipe=Altar Recipe
+dashboard.element.botania.altar_recipe.description=Shows the items in a Petal Apothecary or Runic Altar and what they make
+dashboard.element.botania.crystal_cube=Corporea Crystal Cube
+dashboard.element.botania.crystal_cube.description=Shows the item a Corporea Crystal Cube points to and how many there are
+dashboard.element.botania.crafting_halo=Assembly Halo
+dashboard.element.botania.crafting_halo.description=Shows the recipe of the segment you look at while holding an Assembly Halo
+dashboard.element.botania.sextant=Worldshaper's Sextant
+dashboard.element.botania.sextant.description=Shows the circle's radius while using a Worldshaper's Sextant
+dashboard.element.botania.monocle=Manaseer Monocle
+dashboard.element.botania.monocle.description=Shows a redstone component's power or setting while wearing the Manaseer Monocle
+dashboard.element.botania.items_remaining=Items Remaining
+dashboard.element.botania.items_remaining.description=Shows how many items are left after placing blocks with a rod or similar tool
+dashboard.element.botania.multiblock_anchor=Structure Preview Hint
+dashboard.element.botania.multiblock_anchor.description=Shows while a Structure Preview from the Lexica Botania waits to be anchored to a block
+
 # COLORS
 botania.color0=White
 botania.color1=Orange

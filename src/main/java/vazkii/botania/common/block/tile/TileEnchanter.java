@@ -468,8 +468,12 @@ public class TileEnchanter extends TileMod implements ISparkAttachable {
 		return Math.max(0, manaRequired - getCurrentMana());
 	}
 
+	public boolean isShowingHudProgress() {
+		return manaRequired > 0 && itemToEnchant != null;
+	}
+
 	public void renderHUD(Minecraft mc, ScaledResolution res) {
-		if(manaRequired > 0 && itemToEnchant != null) {
+		if(isShowingHudProgress()) {
 			int x = res.getScaledWidth() / 2 + 20;
 			int y = res.getScaledHeight() / 2 - 8;
 

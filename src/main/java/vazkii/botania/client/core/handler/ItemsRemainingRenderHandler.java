@@ -37,40 +37,52 @@ public final class ItemsRemainingRenderHandler {
 
 	@SideOnly(Side.CLIENT)
 	public static void render(ScaledResolution resolution, float partTicks) {
-		if(ticks > 0 && stack != null) {
+		if(isShowing()) {
 			int pos = maxTicks - ticks;
-			Minecraft mc = Minecraft.getMinecraft();
-			int x = resolution.getScaledWidth() / 2 + 10 + Math.max(0, pos - leaveTicks);
-			int y = resolution.getScaledHeight() / 2;
-
 			int start = maxTicks - leaveTicks;
 			float alpha = ticks + partTicks > start ? 1F : (ticks + partTicks) / start;
-
-			GL11.glDisable(GL11.GL_ALPHA_TEST);
-			GL11.glEnable(GL11.GL_BLEND);
-			GL11.glEnable(GL12.GL_RESCALE_NORMAL);
-			GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-
-			GL11.glColor4f(1F, 1F, 1F, alpha);
-			RenderHelper.enableGUIStandardItemLighting();
-			int xp = x + (int) (16F * (1F - alpha));
-			GL11.glTranslatef(xp, y, 0F);
-			GL11.glScalef(alpha, 1F, 1F);
-			RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, stack, 0, 0);
-			GL11.glScalef(1F / alpha,1F, 1F);
-			GL11.glTranslatef(-xp, -y, 0F);
-			RenderHelper.disableStandardItemLighting();
-			GL11.glColor4f(1F, 1F, 1F, 1F);
-			GL11.glEnable(GL11.GL_BLEND);
-
-			String text = cachedText;
-
-			int color = 0x00FFFFFF | (int) (alpha * 0xFF) << 24;
-			mc.fontRenderer.drawStringWithShadow(text, x + 20, y + 6, color);
-
-			GL11.glDisable(GL11.GL_BLEND);
-			GL11.glEnable(GL11.GL_ALPHA_TEST);
+			HUDHandler.renderWithDashboard(() -> DashboardHud.beginItemsRemaining(resolution),
+				() -> render(resolution, stack, cachedText, Math.max(0, pos - leaveTicks), alpha));
 		}
+	}
+
+	/** Slides right while fading out at the end. */
+	@SideOnly(Side.CLIENT)
+	public static void render(ScaledResolution resolution, ItemStack stack, String text, int slide, float alpha) {
+		Minecraft mc = Minecraft.getMinecraft();
+		int x = resolution.getScaledWidth() / 2 + 10 + slide;
+		int y = resolution.getScaledHeight() / 2;
+
+		GL11.glDisable(GL11.GL_ALPHA_TEST);
+		GL11.glEnable(GL11.GL_BLEND);
+		GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+
+		GL11.glColor4f(1F, 1F, 1F, alpha);
+		RenderHelper.enableGUIStandardItemLighting();
+		int xp = x + (int) (16F * (1F - alpha));
+		GL11.glTranslatef(xp, y, 0F);
+		GL11.glScalef(alpha, 1F, 1F);
+		RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, stack, 0, 0);
+		GL11.glScalef(1F / alpha,1F, 1F);
+		GL11.glTranslatef(-xp, -y, 0F);
+		RenderHelper.disableStandardItemLighting();
+		GL11.glColor4f(1F, 1F, 1F, 1F);
+		GL11.glEnable(GL11.GL_BLEND);
+
+		int color = 0x00FFFFFF | (int) (alpha * 0xFF) << 24;
+		mc.fontRenderer.drawStringWithShadow(text, x + 20, y + 6, color);
+
+		GL11.glDisable(GL11.GL_BLEND);
+		GL11.glEnable(GL11.GL_ALPHA_TEST);
+	}
+
+	public static boolean isShowing() {
+		return ticks > 0 && stack != null;
+	}
+
+	public static String getText() {
+		return cachedText;
 	}
 
 	@SideOnly(Side.CLIENT)
@@ -84,21 +96,23 @@ public final class ItemsRemainingRenderHandler {
 		ItemsRemainingRenderHandler.count = count;
 		ticks = stack == null ? 0 : maxTicks;
 
-		cachedText = "";
-		if(stack != null) {
-			String text = EnumChatFormatting.GREEN + stack.getDisplayName();
-			if(count >= 0) {
-				int max = stack.getMaxStackSize();
-				int stacks = count / max;
-				int rem = count % max;
+		cachedText = stack == null ? "" : getText(stack, count);
+	}
 
-				if(stacks == 0)
-					text = "" + count;
-				else text = count + " (" + EnumChatFormatting.AQUA + stacks + EnumChatFormatting.RESET + "*" + EnumChatFormatting.GRAY + max + EnumChatFormatting.RESET + "+" + EnumChatFormatting.YELLOW + rem + EnumChatFormatting.RESET + ")";
-			} else if(count == -1)
-				text = "\u221E";
-			cachedText = text;
-		}
+	/** The count split into full stacks, infinity for -1, or the item's name below that. */
+	public static String getText(ItemStack stack, int count) {
+		String text = EnumChatFormatting.GREEN + stack.getDisplayName();
+		if(count >= 0) {
+			int max = stack.getMaxStackSize();
+			int stacks = count / max;
+			int rem = count % max;
+
+			if(stacks == 0)
+				text = "" + count;
+			else text = count + " (" + EnumChatFormatting.AQUA + stacks + EnumChatFormatting.RESET + "*" + EnumChatFormatting.GRAY + max + EnumChatFormatting.RESET + "+" + EnumChatFormatting.YELLOW + rem + EnumChatFormatting.RESET + ")";
+		} else if(count == -1)
+			text = "\u221E";
+		return text;
 	}
 
 	public static void set(EntityPlayer player, ItemStack displayStack, Pattern pattern) {

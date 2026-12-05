@@ -12,6 +12,7 @@ package vazkii.botania.client.core.handler;
 
 import java.awt.Color;
 import java.lang.reflect.Field;
+import java.util.function.BooleanSupplier;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLiquid;
@@ -46,17 +47,28 @@ import vazkii.botania.api.mana.ICreativeManaProvider;
 import vazkii.botania.api.mana.IManaItem;
 import vazkii.botania.api.mana.IManaUsingItem;
 import vazkii.botania.api.recipe.RecipeManaInfusion;
+import vazkii.botania.api.subtile.SubTileEntity;
+import vazkii.botania.api.subtile.SubTileFunctional;
+import vazkii.botania.api.subtile.SubTileGenerating;
 import vazkii.botania.api.wand.IWandHUD;
 import vazkii.botania.api.wiki.IWikiProvider;
 import vazkii.botania.api.wiki.WikiHooks;
 import vazkii.botania.client.core.helper.RenderHelper;
 import vazkii.botania.client.lib.LibResources;
+import vazkii.botania.common.Botania;
 import vazkii.botania.common.block.ModBlocks;
 import vazkii.botania.common.block.tile.TileAltar;
+import vazkii.botania.common.block.tile.TileBrewery;
+import vazkii.botania.common.block.tile.TileCraftCrate;
+import vazkii.botania.common.block.tile.TileEnchanter;
+import vazkii.botania.common.block.tile.TileHourglass;
 import vazkii.botania.common.block.tile.TileRuneAltar;
+import vazkii.botania.common.block.tile.TileSpecialFlower;
 import vazkii.botania.common.block.tile.corporea.TileCorporeaCrystalCube;
 import vazkii.botania.common.block.tile.corporea.TileCorporeaIndex;
 import vazkii.botania.common.block.tile.mana.TilePool;
+import vazkii.botania.common.block.tile.mana.TileSpreader;
+import vazkii.botania.common.block.tile.mana.TileTurntable;
 import vazkii.botania.common.core.handler.ConfigHandler;
 import vazkii.botania.common.item.ItemCraftingHalo;
 import vazkii.botania.common.item.ItemSextant;
@@ -74,6 +86,8 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 public final class HUDHandler {
 
 	public static final ResourceLocation manaBar = new ResourceLocation(LibResources.GUI_MANA_HUD);
+	static final String LEXICON_SHIFT_HINT = EnumChatFormatting.BOLD + "Shift";
+	static final int MANA_INV_BAR_WIDTH = 182;
 
 	private static final Field REMAINING_HIGHLIGHT_TICKS = ReflectionUtils.findField(GuiIngame.class, LibObfuscation.REMAINING_HIGHLIGHT_TICKS);
 
@@ -85,7 +99,7 @@ public final class HUDHandler {
 		if(event.type == ElementType.HEALTH) {
 			profiler.startSection("botania-hud");
 			ItemStack amulet = PlayerHandler.getPlayerBaubles(mc.thePlayer).getStackInSlot(0);
-			if(amulet != null && amulet.getItem() == ModItems.flightTiara) {
+			if(amulet != null && amulet.getItem() == ModItems.flightTiara && !Botania.dashboardLoaded) {
 				profiler.startSection("flugelTiara");
 				ItemFlightTiara.renderHUD(event.resolution, mc.thePlayer, amulet);
 				profiler.endSection();
@@ -114,45 +128,66 @@ public final class HUDHandler {
 
 						if(block instanceof IWandHUD) {
 							profiler.startSection("wandItem");
-							((IWandHUD) block).renderHUD(mc, event.resolution, mc.theWorld, pos.blockX, pos.blockY, pos.blockZ);
+							renderWandHUD((IWandHUD) block, tile, pos, event.resolution);
 							profiler.endSection();
 						}
-					} else if(pos != null && equippedStack.getItem() instanceof ILexicon)
-						drawLexiconHUD(mc.thePlayer.getCurrentEquippedItem(), block, pos, event.resolution);
-					if(tile != null && tile instanceof TilePool)
-						renderPoolRecipeHUD(event.resolution, (TilePool) tile, equippedStack);
+					} else if(pos != null && equippedStack.getItem() instanceof ILexicon) {
+						LexiconInfo lexiconInfo = getLexiconInfo(equippedStack, block, pos);
+						if(lexiconInfo != null)
+							renderWithDashboard(() -> DashboardHud.beginLexicon(event.resolution), () -> drawLexiconHUD(lexiconInfo, event.resolution));
+					}
+					if(tile != null && tile instanceof TilePool) {
+						TilePool pool = (TilePool) tile;
+						RecipeManaInfusion recipe = getPoolRecipe(pool, equippedStack);
+						if(recipe != null) {
+							boolean enoughMana = pool.getCurrentMana() >= recipe.getManaToConsume();
+							renderWithDashboard(() -> DashboardHud.beginPoolRecipe(event.resolution),
+								() -> renderPoolRecipeHUD(event.resolution, equippedStack, recipe.getOutput(), enoughMana));
+						}
+					}
 				}
-				if(tile != null && tile instanceof TileAltar)
-					((TileAltar) tile).renderHUD(mc, event.resolution);
-				else if(tile != null && tile instanceof TileRuneAltar)
-					((TileRuneAltar) tile).renderHUD(mc, event.resolution);
+				if(tile != null && tile instanceof TileAltar) {
+					TileAltar altar = (TileAltar) tile;
+					if(altar.getHudItemCount() > 0 || altar.showsRefillHint())
+						renderWithDashboard(() -> DashboardHud.beginAltarRecipe(event.resolution), () -> altar.renderHUD(mc, event.resolution));
+				} else if(tile != null && tile instanceof TileRuneAltar) {
+					TileRuneAltar altar = (TileRuneAltar) tile;
+					if(altar.getHudItemCount() > 0 || altar.showsRefillHint())
+						renderWithDashboard(() -> DashboardHud.beginAltarRecipe(event.resolution), () -> altar.renderHUD(mc, event.resolution));
+				}
 
-				if(tile != null && tile instanceof TileCorporeaCrystalCube)
-					renderCrystalCubeHUD(event.resolution, (TileCorporeaCrystalCube) tile);
+				if(tile != null && tile instanceof TileCorporeaCrystalCube) {
+					TileCorporeaCrystalCube cube = (TileCorporeaCrystalCube) tile;
+					ItemStack target = cube.getRequestTarget();
+					if(target != null)
+						renderWithDashboard(() -> DashboardHud.beginCrystalCube(event.resolution), () -> renderCrystalCubeHUD(event.resolution, target, cube.getItemCount()));
+				}
 			}
 
 			if(mc.currentScreen != null && mc.currentScreen instanceof GuiChat && TileCorporeaIndex.InputHandler.hasNearbyIndexes(mc.thePlayer)) {
 				profiler.startSection("nearIndex");
-				renderNearIndexDisplay(event.resolution);
+				renderWithDashboard(() -> DashboardHud.beginCorporeaHint(event.resolution), () -> renderNearIndexDisplay(event.resolution));
 				profiler.endSection();
 			}
 
 			if(MultiblockRenderHandler.currentMultiblock != null && MultiblockRenderHandler.anchor == null) {
 				profiler.startSection("multiblockRightClick");
-				String s = StatCollector.translateToLocal("botaniamisc.rightClickToAnchor");
-				mc.fontRenderer.drawStringWithShadow(s, event.resolution.getScaledWidth() / 2 - mc.fontRenderer.getStringWidth(s) / 2, event.resolution.getScaledHeight() / 2 - 30, 0xFFFFFF);
+				renderWithDashboard(() -> DashboardHud.beginMultiblockAnchor(event.resolution), () -> renderAnchorHint(event.resolution));
 				profiler.endSection();
 			}
 
 			if(equippedStack != null && equippedStack.getItem() instanceof ItemCraftingHalo) {
 				profiler.startSection("craftingHalo");
-				ItemCraftingHalo.renderHUD(event.resolution, mc.thePlayer, equippedStack);
+				ItemCraftingHalo.HudInfo haloInfo = ItemCraftingHalo.getHudInfo(mc.thePlayer, equippedStack);
+				renderWithDashboard(() -> DashboardHud.beginCraftingHalo(event.resolution, haloInfo), () -> ItemCraftingHalo.renderHUD(event.resolution, haloInfo));
 				profiler.endSection();
 			}
 
-			if(equippedStack != null && equippedStack.getItem() instanceof ItemSextant) {
+			if(equippedStack != null && equippedStack.getItem() instanceof ItemSextant && ItemSextant.isShowingRadius(mc.thePlayer, equippedStack)) {
 				profiler.startSection("sextant");
-				ItemSextant.renderHUD(event.resolution, mc.thePlayer, equippedStack);
+				// Also spawns the wisp at the center, so it runs even while the element is hidden
+				double radius = ItemSextant.calculateRadius(equippedStack, mc.thePlayer);
+				renderWithDashboard(() -> DashboardHud.beginSextant(event.resolution, radius), () -> ItemSextant.renderRadius(event.resolution, radius));
 				profiler.endSection();
 			}
 
@@ -167,7 +202,9 @@ public final class HUDHandler {
 
 			if(ItemMonocle.hasMonocle(baubles)) {
 				profiler.startSection("monocle");
-				ItemMonocle.renderHUD(event.resolution, player);
+				ItemMonocle.HudInfo monocleInfo = ItemMonocle.getHudInfo(player);
+				if(monocleInfo != null)
+					renderWithDashboard(() -> DashboardHud.beginMonocle(event.resolution), () -> ItemMonocle.renderHUD(event.resolution, monocleInfo));
 				profiler.endSection();
 			}
 
@@ -207,18 +244,93 @@ public final class HUDHandler {
 				}
 			}
 
-			if(anyRequest)
-				renderManaInvBar(event.resolution, creative, totalMana, totalMaxMana);
+			int manaBarWidth = anyRequest ? getManaInvBarWidth(creative, totalMana, totalMaxMana) : 0;
+			if(manaBarWidth > 0)
+				renderWithDashboard(() -> DashboardHud.beginManaBar(event.resolution), () -> renderManaInvBar(event.resolution, manaBarWidth));
 
 			profiler.endStartSection("bossBar");
 			BossBarHandler.render(event.resolution);
 			profiler.endStartSection("itemsRemaining");
 			ItemsRemainingRenderHandler.render(event.resolution, event.partialTicks);
+			if(Botania.dashboardLoaded) {
+				profiler.endStartSection("flugelTiara");
+				renderFlightBarLast(event.resolution, player, baubles);
+			}
 			profiler.endSection();
 			profiler.endSection();
 
 			GL11.glColor4f(1F, 1F, 1F, 1F);
 		}
+	}
+
+	/** Draws normally without Dashboard, otherwise only if begin allows it, moved to where the player put the element. */
+	static void renderWithDashboard(BooleanSupplier begin, Runnable draw) {
+		if(!Botania.dashboardLoaded) {
+			draw.run();
+			return;
+		}
+		if(!begin.getAsBoolean())
+			return;
+		try {
+			draw.run();
+		} finally {
+			DashboardHud.endRender();
+		}
+	}
+
+	/**
+	 * With Dashboard, drawn here instead of with the health bar, so it does not move or hide with it. Skipped in
+	 * creative like the health bar.
+	 */
+	private static void renderFlightBarLast(ScaledResolution res, EntityPlayer player, InventoryBaubles baubles) {
+		ItemStack amulet = baubles.getStackInSlot(0);
+		if(amulet == null || amulet.getItem() != ModItems.flightTiara || !Minecraft.getMinecraft().playerController.shouldDrawHUD())
+			return;
+
+		renderWithDashboard(() -> DashboardHud.beginFlightBar(res), () -> drawFlightBar(res, player, amulet));
+	}
+
+	/** With the blending it has next to the health bar, and the GL state it changes put back. */
+	static void drawFlightBar(ScaledResolution res, EntityPlayer player, ItemStack amulet) {
+		GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+		try {
+			GL11.glEnable(GL11.GL_BLEND);
+			GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+			GL11.glEnable(GL11.GL_ALPHA_TEST);
+			ItemFlightTiara.renderHUD(res, player, amulet);
+		} finally {
+			GL11.glPopAttrib();
+		}
+	}
+
+	/** Blocks from other mods have their own layout, so they are drawn without Dashboard. */
+	private static void renderWandHUD(IWandHUD block, TileEntity tile, MovingObjectPosition pos, ScaledResolution res) {
+		Minecraft mc = Minecraft.getMinecraft();
+		Runnable draw = () -> block.renderHUD(mc, res, mc.theWorld, pos.blockX, pos.blockY, pos.blockZ);
+		if(isWandManaTile(tile))
+			renderWithDashboard(() -> DashboardHud.beginWandMana(res), draw);
+		else if(isWandBlockTile(tile))
+			renderWithDashboard(() -> DashboardHud.beginWandBlock(res), draw);
+		else draw.run();
+	}
+
+	private static boolean isWandManaTile(TileEntity tile) {
+		if(tile instanceof TileSpecialFlower) {
+			SubTileEntity subTile = ((TileSpecialFlower) tile).getSubTile();
+			return subTile instanceof SubTileGenerating || subTile instanceof SubTileFunctional;
+		}
+		return tile instanceof TilePool || tile instanceof TileSpreader;
+	}
+
+	/** Only while they show something. */
+	static boolean isWandBlockTile(TileEntity tile) {
+		if(tile instanceof TileHourglass)
+			return ((TileHourglass) tile).getStackInSlot(0) != null;
+		if(tile instanceof TileBrewery)
+			return ((TileBrewery) tile).isShowingHudProgress();
+		if(tile instanceof TileEnchanter)
+			return ((TileEnchanter) tile).isShowingHudProgress();
+		return tile instanceof TileCraftCrate || tile instanceof TileTurntable;
 	}
 
 	private void renderWandModeDisplay(ScaledResolution res) {
@@ -236,31 +348,34 @@ public final class HUDHandler {
 			int x = res.getScaledWidth() / 2 - mc.fontRenderer.getStringWidth(disp) / 2;
 			int y = res.getScaledHeight() - 70;
 
-			GL11.glEnable(GL11.GL_BLEND);
-			GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-			mc.fontRenderer.drawStringWithShadow(disp, x, y, color);
-			GL11.glDisable(GL11.GL_BLEND);
+			renderWithDashboard(() -> DashboardHud.beginWandMode(res), () -> {
+				GL11.glEnable(GL11.GL_BLEND);
+				GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+				mc.fontRenderer.drawStringWithShadow(disp, x, y, color);
+				GL11.glDisable(GL11.GL_BLEND);
+			});
 		}
 		profiler.endSection();
 	}
 
-	private void renderManaInvBar(ScaledResolution res, boolean hasCreative, int totalMana, int totalMaxMana) {
-		Minecraft mc = Minecraft.getMinecraft();
-		int width = 182;
-		int x = res.getScaledWidth() / 2 - width / 2;
-		int y = res.getScaledHeight() - ConfigHandler.manaBarHeight;
-
+	/** 0 if there is nothing to draw. */
+	static int getManaInvBarWidth(boolean hasCreative, int totalMana, int totalMaxMana) {
+		int width = MANA_INV_BAR_WIDTH;
 		if(!hasCreative) {
 			if(totalMaxMana == 0)
 				width = 0;
 			else width *= (double) totalMana / (double) totalMaxMana;
 		}
 
-		if(width == 0) {
-			if(totalMana > 0)
-				width = 1;
-			else return;
-		}
+		if(width == 0 && totalMana > 0)
+			width = 1;
+		return width;
+	}
+
+	static void renderManaInvBar(ScaledResolution res, int width) {
+		Minecraft mc = Minecraft.getMinecraft();
+		int x = res.getScaledWidth() / 2 - MANA_INV_BAR_WIDTH / 2;
+		int y = res.getScaledHeight() - ConfigHandler.manaBarHeight;
 
 		int rgb = Color.HSBtoRGB(0.55F, (float) Math.min(1F, Math.sin(System.currentTimeMillis() / 200D) * 0.5 + 1F), 1F);
 		GL11.glColor4ub((byte) (rgb >> 16), (byte) (rgb >> 8), (byte) rgb, (byte) (255 - (rgb >> 16)));
@@ -272,70 +387,83 @@ public final class HUDHandler {
 		GL11.glDisable(GL11.GL_BLEND);
 	}
 
-	private void renderPoolRecipeHUD(ScaledResolution res, TilePool tile, ItemStack stack) {
+	/** Null if the item has no recipe this pool can do. */
+	static RecipeManaInfusion getPoolRecipe(TilePool tile, ItemStack stack) {
+		for(RecipeManaInfusion recipe : BotaniaAPI.manaInfusionRecipes)
+			if(recipe.matches(stack) && (!recipe.isAlchemy() || tile.alchemy) && (!recipe.isConjuration() || tile.conjuration))
+				return recipe;
+		return null;
+	}
+
+	static void renderPoolRecipeHUD(ScaledResolution res, ItemStack stack, ItemStack output, boolean enoughMana) {
 		Minecraft mc = Minecraft.getMinecraft();
 		Profiler profiler = mc.mcProfiler;
 
 		profiler.startSection("poolRecipe");
-		for(RecipeManaInfusion recipe : BotaniaAPI.manaInfusionRecipes) {
-			if(recipe.matches(stack)) {
-				if((!recipe.isAlchemy() || tile.alchemy) && (!recipe.isConjuration() || tile.conjuration)) {
-					int x = res.getScaledWidth() / 2 - 11;
-					int y = res.getScaledHeight() / 2 + 10;
+		int x = res.getScaledWidth() / 2 - 11;
+		int y = res.getScaledHeight() / 2 + 10;
 
-					int u = tile.getCurrentMana() >= recipe.getManaToConsume() ? 0 : 22;
-					int v = mc.thePlayer.getCommandSenderName().equals("haighyorkie") && mc.thePlayer.isSneaking() ? 23 : 8;
+		int u = enoughMana ? 0 : 22;
+		int v = mc.thePlayer.getCommandSenderName().equals("haighyorkie") && mc.thePlayer.isSneaking() ? 23 : 8;
 
-					GL11.glEnable(GL11.GL_BLEND);
-					GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+		GL11.glEnable(GL11.GL_BLEND);
+		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
 
-					mc.renderEngine.bindTexture(manaBar);
-					RenderHelper.drawTexturedModalRect(x, y, 0, u, v, 22, 15);
-					GL11.glColor4f(1F, 1F, 1F, 1F);
+		mc.renderEngine.bindTexture(manaBar);
+		RenderHelper.drawTexturedModalRect(x, y, 0, u, v, 22, 15);
+		GL11.glColor4f(1F, 1F, 1F, 1F);
 
-					net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
-					RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, stack, x - 20, y);
-					RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, recipe.getOutput(), x + 26, y);
-					RenderItem.getInstance().renderItemOverlayIntoGUI(mc.fontRenderer, mc.renderEngine, recipe.getOutput(), x + 26, y);
-					net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
+		net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
+		RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, stack, x - 20, y);
+		RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, output, x + 26, y);
+		RenderItem.getInstance().renderItemOverlayIntoGUI(mc.fontRenderer, mc.renderEngine, output, x + 26, y);
+		net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
 
-					GL11.glDisable(GL11.GL_LIGHTING);
-					GL11.glDisable(GL11.GL_BLEND);
-
-					break;
-				}
-			}
-		}
+		GL11.glDisable(GL11.GL_LIGHTING);
+		GL11.glDisable(GL11.GL_BLEND);
 		profiler.endSection();
 	}
 
-	private void renderCrystalCubeHUD(ScaledResolution res, TileCorporeaCrystalCube tile) {
+	static void renderCrystalCubeHUD(ScaledResolution res, ItemStack target, int count) {
 		Minecraft mc = Minecraft.getMinecraft();
 		Profiler profiler = mc.mcProfiler;
 
 		profiler.startSection("crystalCube");
-		ItemStack target = tile.getRequestTarget();
-		if(target != null) {
-			String s1 = target.getDisplayName();
-			String s2 = tile.getItemCount() + "x";
-			int strlen = Math.max(mc.fontRenderer.getStringWidth(s1), mc.fontRenderer.getStringWidth(s2));
-			int w = res.getScaledWidth();
-			int h = res.getScaledHeight();
-			Gui.drawRect(w / 2 + 8, h / 2 - 12, w / 2 + strlen + 32, h / 2 + 10, 0x44000000);
-			Gui.drawRect(w / 2 + 6, h / 2 - 14, w / 2 + strlen + 34, h / 2 + 12, 0x44000000);
+		String s1 = target.getDisplayName();
+		String s2 = count + "x";
+		int strlen = Math.max(mc.fontRenderer.getStringWidth(s1), mc.fontRenderer.getStringWidth(s2));
+		int w = res.getScaledWidth();
+		int h = res.getScaledHeight();
+		Gui.drawRect(w / 2 + 8, h / 2 - 12, w / 2 + strlen + 32, h / 2 + 10, 0x44000000);
+		Gui.drawRect(w / 2 + 6, h / 2 - 14, w / 2 + strlen + 34, h / 2 + 12, 0x44000000);
 
-			mc.fontRenderer.drawStringWithShadow(target.getDisplayName(), w / 2 + 30, h / 2 - 10, 0x6666FF);
-			mc.fontRenderer.drawStringWithShadow(tile.getItemCount() + "x", w / 2 + 30, h / 2, 0xFFFFFF);
-			net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
-			GL11.glEnable(GL12.GL_RESCALE_NORMAL);
-			RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, target, w / 2 + 10, h / 2 - 10);
-			net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
-		}
+		mc.fontRenderer.drawStringWithShadow(s1, w / 2 + 30, h / 2 - 10, 0x6666FF);
+		mc.fontRenderer.drawStringWithShadow(s2, w / 2 + 30, h / 2, 0xFFFFFF);
+		net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
+		GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+		RenderItem.getInstance().renderItemAndEffectIntoGUI(mc.fontRenderer, mc.renderEngine, target, w / 2 + 10, h / 2 - 10);
+		net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
 
 		profiler.endSection();
 	}
 
-	private void drawLexiconHUD(ItemStack stack, Block block, MovingObjectPosition pos, ScaledResolution res) {
+	static final class LexiconInfo {
+		final FontRenderer font;
+		final String text;
+		final String secondLine;
+		final boolean shiftHint;
+
+		LexiconInfo(FontRenderer font, String text, String secondLine) {
+			Minecraft mc = Minecraft.getMinecraft();
+			shiftHint = mc.thePlayer == null || !mc.thePlayer.isSneaking();
+			this.font = shiftHint ? mc.fontRenderer : font;
+			this.text = shiftHint ? "?" : text;
+			this.secondLine = shiftHint ? "" : secondLine;
+		}
+	}
+
+	/** Null if the Lexicon shows nothing for this block. */
+	static LexiconInfo getLexiconInfo(ItemStack stack, Block block, MovingObjectPosition pos) {
 		Minecraft mc = Minecraft.getMinecraft();
 		Profiler profiler = mc.mcProfiler;
 
@@ -344,11 +472,6 @@ public final class HUDHandler {
 		boolean draw = false;
 		String drawStr = "";
 		String secondLine = "";
-
-		GL11.glEnable(GL11.GL_BLEND);
-		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-		int sx = res.getScaledWidth() / 2 - 17;
-		int sy = res.getScaledHeight() / 2 + 2;
 
 		if(block instanceof ILexiconable) {
 			LexiconEntry entry = ((ILexiconable) block).getEntry(mc.theWorld, pos.blockX, pos.blockY, pos.blockZ, mc.thePlayer, mc.thePlayer.getCurrentEquippedItem());
@@ -377,23 +500,29 @@ public final class HUDHandler {
 			profiler.endSection();
 		}
 
-		if(draw) {
-			if(!mc.thePlayer.isSneaking()) {
-				drawStr = "?";
-				secondLine = "";
-				font = mc.fontRenderer;
-			}
+		profiler.endSection();
+		return draw ? new LexiconInfo(font, drawStr, secondLine) : null;
+	}
 
-			RenderItem.getInstance().renderItemIntoGUI(mc.fontRenderer, mc.renderEngine, new ItemStack(ModItems.lexicon), sx, sy);
-			GL11.glDisable(GL11.GL_LIGHTING);
-			font.drawStringWithShadow(drawStr, sx + 10, sy + 8, 0xFFFFFFFF);
-			font.drawStringWithShadow(secondLine, sx + 10, sy + 18, 0xFFAAAAAA);
+	static void drawLexiconHUD(LexiconInfo info, ScaledResolution res) {
+		Minecraft mc = Minecraft.getMinecraft();
+		Profiler profiler = mc.mcProfiler;
 
-			if(!mc.thePlayer.isSneaking()) {
-				GL11.glScalef(0.5F, 0.5F, 1F);
-				mc.fontRenderer.drawStringWithShadow(EnumChatFormatting.BOLD + "Shift", (sx + 10) * 2 - 16, (sy + 8) * 2 + 20, 0xFFFFFFFF);
-				GL11.glScalef(2F, 2F, 1F);
-			}
+		profiler.startSection("lexicon");
+		GL11.glEnable(GL11.GL_BLEND);
+		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+		int sx = res.getScaledWidth() / 2 - 17;
+		int sy = res.getScaledHeight() / 2 + 2;
+
+		RenderItem.getInstance().renderItemIntoGUI(mc.fontRenderer, mc.renderEngine, new ItemStack(ModItems.lexicon), sx, sy);
+		GL11.glDisable(GL11.GL_LIGHTING);
+		info.font.drawStringWithShadow(info.text, sx + 10, sy + 8, 0xFFFFFFFF);
+		info.font.drawStringWithShadow(info.secondLine, sx + 10, sy + 18, 0xFFAAAAAA);
+
+		if(info.shiftHint) {
+			GL11.glScalef(0.5F, 0.5F, 1F);
+			mc.fontRenderer.drawStringWithShadow(LEXICON_SHIFT_HINT, (sx + 10) * 2 - 16, (sy + 8) * 2 + 20, 0xFFFFFFFF);
+			GL11.glScalef(2F, 2F, 1F);
 		}
 
 		GL11.glDisable(GL11.GL_BLEND);
@@ -401,7 +530,17 @@ public final class HUDHandler {
 		profiler.endSection();
 	}
 
-	private void renderNearIndexDisplay(ScaledResolution res) {
+	static String getAnchorHint() {
+		return StatCollector.translateToLocal("botaniamisc.rightClickToAnchor");
+	}
+
+	static void renderAnchorHint(ScaledResolution res) {
+		Minecraft mc = Minecraft.getMinecraft();
+		String s = getAnchorHint();
+		mc.fontRenderer.drawStringWithShadow(s, res.getScaledWidth() / 2 - mc.fontRenderer.getStringWidth(s) / 2, res.getScaledHeight() / 2 - 30, 0xFFFFFF);
+	}
+
+	static void renderNearIndexDisplay(ScaledResolution res) {
 		Minecraft mc = Minecraft.getMinecraft();
 		String txt0 = StatCollector.translateToLocal("botaniamisc.nearIndex0");
 		String txt1 = EnumChatFormatting.GRAY + StatCollector.translateToLocal("botaniamisc.nearIndex1");

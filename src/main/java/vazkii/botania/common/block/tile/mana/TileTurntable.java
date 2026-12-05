@@ -76,13 +76,17 @@ public class TileTurntable extends TileMod {
 		VanillaPacketDispatcher.dispatchTEToNearbyPlayers(worldObj, xCoord, yCoord, zCoord);
 	}
 
-	public void renderHUD(Minecraft mc, ScaledResolution res) {
-		int color = 0xAA006600;
-
+	public String getHudText() {
 		char motion = backwards ? '<' : '>';
 		String speed = EnumChatFormatting.BOLD + "";
 		for(int i = 0; i < this.speed; i++)
 			speed = speed + motion;
+		return speed;
+	}
+
+	public void renderHUD(Minecraft mc, ScaledResolution res) {
+		int color = 0xAA006600;
+		String speed = getHudText();
 
 		int x = res.getScaledWidth() / 2 - mc.fontRenderer.getStringWidth(speed) / 2;
 		int y = res.getScaledHeight() / 2 - 15;

@@ -243,12 +243,16 @@ public class SubTileHopperhock extends SubTileFunctional {
 		filterType = cmp.getInteger(TAG_FILTER_TYPE);
 	}
 
+	public String getFilterName() {
+		return StatCollector.translateToLocal("botaniamisc.filter" + filterType);
+	}
+
 	@Override
 	public void renderHUD(Minecraft mc, ScaledResolution res) {
 		super.renderHUD(mc, res);
 
 		int color = getColor();
-		String filter = StatCollector.translateToLocal("botaniamisc.filter" + filterType);
+		String filter = getFilterName();
 		GL11.glEnable(GL11.GL_BLEND);
 		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
 		int x = res.getScaledWidth() / 2 - mc.fontRenderer.getStringWidth(filter) / 2;

@@ -333,11 +333,20 @@ public class TilePool extends TileMod implements IManaPool, IDyablePool, IKeyLoc
 		worldObj.playSoundAtEntity(player, "botania:ding", 0.11F, 1F);
 	}
 
+	/** -1 until the pool is wanded. */
+	public int getKnownMana() {
+		return knownMana;
+	}
+
+	public String getHudName() {
+		ItemStack pool = new ItemStack(ModBlocks.pool, 1, getBlockMetadata());
+		return StatCollector.translateToLocal(pool.getUnlocalizedName().replaceAll("tile.", "tile." + LibResources.PREFIX_MOD) + ".name");
+	}
+
 	public void renderHUD(Minecraft mc, ScaledResolution res) {
 		ItemStack pool = new ItemStack(ModBlocks.pool, 1, getBlockMetadata());
-		String name = StatCollector.translateToLocal(pool.getUnlocalizedName().replaceAll("tile.", "tile." + LibResources.PREFIX_MOD) + ".name");
 		int color = 0x4444FF;
-		HUDHandler.drawSimpleManaHUD(color, knownMana, manaCap, name, res);
+		HUDHandler.drawSimpleManaHUD(color, knownMana, manaCap, getHudName(), res);
 
 		int x = res.getScaledWidth() / 2 - 11;
 		int y = res.getScaledHeight() / 2 + 30;
