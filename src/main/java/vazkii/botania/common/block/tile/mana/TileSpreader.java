@@ -538,6 +538,11 @@ public class TileSpreader extends TileSimpleInventory implements IManaCollector,
 		return world.func_147447_a(vec3, vec31, par3, !par3, par3);
 	}
 
+	/** -1 until the spreader is wanded. */
+	public int getKnownMana() {
+		return knownMana;
+	}
+
 	public String getHudName() {
 		return StatCollector.translateToLocal(new ItemStack(ModBlocks.spreader, 1, getBlockMetadata()).getUnlocalizedName().replaceAll("tile.", "tile." + LibResources.PREFIX_MOD) + ".name");
 	}

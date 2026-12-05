@@ -323,7 +323,7 @@ public final class HUDHandler {
 	}
 
 	/** Only while they show something. */
-	private static boolean isWandBlockTile(TileEntity tile) {
+	static boolean isWandBlockTile(TileEntity tile) {
 		if(tile instanceof TileHourglass)
 			return ((TileHourglass) tile).getStackInSlot(0) != null;
 		if(tile instanceof TileBrewery)

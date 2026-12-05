@@ -301,23 +301,25 @@ public final class DashboardHud {
 		int centerX = screenWidth / 2;
 		int centerY = screenHeight / 2;
 		HudBounds bounds = WAND_MANA.isCurrentlyShowing() ? getWandManaArea(getLookedAtTile(), centerX, centerY).toBounds() : null;
-		return bounds != null ? bounds : new Area().addManaHud(centerX, centerY, samplePoolName).toBounds();
+		return bounds != null ? bounds : new Area().addManaHud(centerX, centerY, samplePoolName, SAMPLE_POOL_MANA).toBounds();
 	}
 
 	private static Area getWandManaArea(TileEntity tile, int centerX, int centerY) {
 		Area area = new Area();
 		if(tile instanceof TilePool) {
-			area.addManaHud(centerX, centerY, ((TilePool) tile).getHudName());
+			TilePool pool = (TilePool) tile;
+			area.addManaHud(centerX, centerY, pool.getHudName(), pool.getKnownMana());
 			area.add(centerX - 31, centerY + 30, 62, ITEM_SIZE);
 		} else if(tile instanceof TileSpreader) {
 			TileSpreader spreader = (TileSpreader) tile;
-			area.addManaHud(centerX, centerY, spreader.getHudName());
+			area.addManaHud(centerX, centerY, spreader.getHudName(), spreader.getKnownMana());
 			area.addItemLine(centerX, centerY + 30, spreader.getReceiverHudStack());
 			area.addItemLine(centerX, centerY + 50, spreader.getStackInSlot(0));
 		} else if(tile instanceof TileSpecialFlower) {
 			SubTileEntity subTile = ((TileSpecialFlower) tile).getSubTile();
 			if(subTile instanceof SubTileGenerating || subTile instanceof SubTileFunctional) {
-				area.addManaHud(centerX, centerY, StatCollector.translateToLocal("tile.botania:flower." + subTile.getUnlocalizedName() + ".name"));
+				int knownMana = subTile instanceof SubTileGenerating ? ((SubTileGenerating) subTile).knownMana : ((SubTileFunctional) subTile).knownMana;
+				area.addManaHud(centerX, centerY, StatCollector.translateToLocal("tile.botania:flower." + subTile.getUnlocalizedName() + ".name"), knownMana);
 				area.add(centerX + 55, centerY + 12, ITEM_SIZE, ITEM_SIZE);
 				area.add(centerX + 65, centerY + 20, Minecraft.getMinecraft().fontRenderer.getStringWidth("\u2714"), TEXT_HEIGHT + 1);
 			}
@@ -339,19 +341,20 @@ public final class DashboardHud {
 		return bounds != null ? bounds : getWandBlockArea(sampleHourglass, centerX, centerY).toBounds();
 	}
 
+	/** Empty while the block shows nothing, with the same check as the drawing. */
 	private static Area getWandBlockArea(TileEntity tile, int centerX, int centerY) {
 		Area area = new Area();
+		if(!HUDHandler.isWandBlockTile(tile))
+			return area;
 		if(tile instanceof TileHourglass) {
 			TileHourglass hourglass = (TileHourglass) tile;
 			int x = centerX + 10;
 			int y = centerY - 10;
-			if(hourglass.getStackInSlot(0) != null) {
-				area.add(x, y, ITEM_SIZE, ITEM_SIZE);
-				area.addText(x + 20, y, StringUtils.ticksToElapsedTime(hourglass.getTotalTime()));
-				String status = hourglass.getHudStatus();
-				if(!status.isEmpty())
-					area.addText(x + 20, y + 12, status);
-			}
+			area.add(x, y, ITEM_SIZE, ITEM_SIZE);
+			area.addText(x + 20, y, StringUtils.ticksToElapsedTime(hourglass.getTotalTime()));
+			String status = hourglass.getHudStatus();
+			if(!status.isEmpty())
+				area.addText(x + 20, y + 12, status);
 		} else if(tile instanceof TileCraftCrate)
 			area.add(centerX + 14, centerY - 32, 64, 64);
 		else if(tile instanceof TileTurntable)
@@ -549,9 +552,11 @@ public final class DashboardHud {
 			return add(centerX - width / 2, y, width, TEXT_HEIGHT);
 		}
 
-		/** Name above a mana bar, see {@link HUDHandler#drawSimpleManaHUD}. */
-		Area addManaHud(int centerX, int centerY, String name) {
+		/** Name above a mana bar, with the unknown status text over the bar for negative mana, see {@link HUDHandler#drawSimpleManaHUD}. */
+		Area addManaHud(int centerX, int centerY, String name, int mana) {
 			addCenteredText(centerX, centerY + 10, name);
+			if(mana < 0)
+				addCenteredText(centerX, centerY + 19, StatCollector.translateToLocal("botaniamisc.statusUnknown"));
 			return add(centerX - 51, centerY + 20, 102, 5);
 		}
 
