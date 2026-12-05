@@ -219,7 +219,6 @@ dashboard.element.botania.flight_bar.own_settings=Botania config > flightBar.hei
 dashboard.element.botania.boss_bar=Botania Boss Bar
 dashboard.element.botania.wand_mode=Wand Mode
 dashboard.element.botania.corporea_hint=Corporea Index Hint
-dashboard.element.botania.crosshair_info=Botania Crosshair Info
 dashboard.element.botania.wand_mana=Wand Mana Info
 dashboard.element.botania.wand_mana.description=Shows a Mana Pool's, Mana Spreader's or flower's mana while holding a Wand of the Forest
 dashboard.element.botania.wand_block=Wand Block Info

@@ -1,0 +1,173 @@
+package vazkii.botania.client.core.handler;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.entity.RenderItem;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.StatCollector;
+
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+
+import com.gtnewhorizons.dashboard.api.HudBounds;
+import com.gtnewhorizons.dashboard.api.HudElement;
+import com.gtnewhorizons.dashboard.api.HudRegistry;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import vazkii.botania.client.core.helper.RenderHelper;
+import vazkii.botania.common.core.handler.ConfigHandler;
+import vazkii.botania.common.item.ItemTwigWand;
+import vazkii.botania.common.item.ModItems;
+import vazkii.botania.common.item.equipment.bauble.ItemFlightTiara;
+
+/** The only class using Dashboard, so only call it while Dashboard is loaded. */
+@SideOnly(Side.CLIENT)
+public final class DashboardHud {
+
+	private static final int MANA_BAR_WIDTH = 182;
+	private static final int FLIGHT_BAR_WIDTH = 81;
+	private static final int BOSS_BAR_WIDTH = 185;
+	private static final int BOSS_BAR_HEIGHT = 15;
+	private static final int BOSS_BAR_Y = 20;
+
+	private static final HudElement MANA_BAR = new HudElement("botania:mana_bar", (screenWidth, screenHeight) ->
+		new HudBounds(screenWidth / 2 - MANA_BAR_WIDTH / 2, screenHeight - ConfigHandler.manaBarHeight, MANA_BAR_WIDTH, 5));
+
+	private static final HudElement FLIGHT_BAR = new HudElement("botania:flight_bar", DashboardHud::getFlightBarBounds);
+
+	private static final HudElement BOSS_BAR = new HudElement("botania:boss_bar", (screenWidth, screenHeight) ->
+		new HudBounds(screenWidth / 2 - BOSS_BAR_WIDTH / 2, BOSS_BAR_Y - 10, BOSS_BAR_WIDTH, 38));
+
+	private static final HudElement WAND_MODE = new HudElement("botania:wand_mode", DashboardHud::getWandModeBounds);
+
+	private static final HudElement CORPOREA_HINT = new HudElement("botania:corporea_hint", DashboardHud::getCorporeaHintBounds);
+
+	private static ItemStack sampleTiara;
+	private static ItemStack sampleSkull;
+
+	private DashboardHud() {}
+
+	public static void register() {
+		sampleTiara = new ItemStack(ModItems.flightTiara);
+		sampleSkull = new ItemStack(Items.skull, 1, 3);
+
+		setSample(MANA_BAR, () -> HUDHandler.renderManaInvBar(HudRegistry.getResolution(), true, 0, 0));
+		MANA_BAR.setPreviewOnTop();
+		setSample(FLIGHT_BAR, () -> ItemFlightTiara.renderHUD(HudRegistry.getResolution(), Minecraft.getMinecraft().thePlayer, sampleTiara));
+		setSample(BOSS_BAR, DashboardHud::drawBossBarSample);
+		setSample(WAND_MODE, DashboardHud::drawWandModeSample);
+		setSample(CORPOREA_HINT, () -> HUDHandler.renderNearIndexDisplay(HudRegistry.getResolution()));
+
+		for(HudElement element : new HudElement[] { MANA_BAR, FLIGHT_BAR, BOSS_BAR, WAND_MODE, CORPOREA_HINT })
+			HudRegistry.register(element);
+	}
+
+	// False means the player hid the element, so skip drawing it and do not call endRender()
+
+	public static boolean beginManaBar(ScaledResolution resolution) {
+		return HudRegistry.beginRender(MANA_BAR, resolution);
+	}
+
+	public static boolean beginFlightBar(ScaledResolution resolution) {
+		return HudRegistry.beginRender(FLIGHT_BAR, resolution);
+	}
+
+	public static boolean beginBossBar(ScaledResolution resolution) {
+		return HudRegistry.beginRender(BOSS_BAR, resolution);
+	}
+
+	public static boolean beginWandMode(ScaledResolution resolution) {
+		return HudRegistry.beginRender(WAND_MODE, resolution);
+	}
+
+	public static boolean beginCorporeaHint(ScaledResolution resolution) {
+		return HudRegistry.beginRender(CORPOREA_HINT, resolution);
+	}
+
+	public static void endRender() {
+		HudRegistry.endRender();
+	}
+
+	/** Drawn at the element's default place, moved like the real one. */
+	private static void setSample(HudElement element, Runnable draw) {
+		element.setPreview((screenWidth, screenHeight) -> HudRegistry.render(element, draw));
+	}
+
+	private static void drawBossBarSample() {
+		Minecraft mc = Minecraft.getMinecraft();
+		ScaledResolution resolution = HudRegistry.getResolution();
+		int x = resolution.getScaledWidth() / 2 - BOSS_BAR_WIDTH / 2;
+
+		GL11.glEnable(GL11.GL_BLEND);
+		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+		GL11.glColor4f(1F, 1F, 1F, 1F);
+		mc.renderEngine.bindTexture(BossBarHandler.defaultBossBar);
+		RenderHelper.drawTexturedModalRect(x, BOSS_BAR_Y, 0, 0, 0, BOSS_BAR_WIDTH, BOSS_BAR_HEIGHT);
+		RenderHelper.drawTexturedModalRect(x + 2, BOSS_BAR_Y + 4, 0, 0, BOSS_BAR_HEIGHT, 181 * 2 / 3, 7);
+
+		String name = StatCollector.translateToLocal("entity.Botania.botania:doppleganger.name");
+		mc.fontRenderer.drawStringWithShadow(name, resolution.getScaledWidth() / 2 - mc.fontRenderer.getStringWidth(name) / 2, BOSS_BAR_Y - 10, 0xA2018C);
+
+		drawBossBarPlayerCount(mc, x + 160, BOSS_BAR_Y + 12);
+	}
+
+	/** Like the Guardian of Gaia's skull with its player count. */
+	private static void drawBossBarPlayerCount(Minecraft mc, int x, int y) {
+		net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
+		GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+		RenderItem.getInstance().renderItemIntoGUI(mc.fontRenderer, mc.renderEngine, sampleSkull, x, y);
+		net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
+
+		boolean unicode = mc.fontRenderer.getUnicodeFlag();
+		mc.fontRenderer.setUnicodeFlag(true);
+		try {
+			mc.fontRenderer.drawStringWithShadow("1", x + 15, y + 4, 0xFFFFFF);
+		} finally {
+			mc.fontRenderer.setUnicodeFlag(unicode);
+		}
+	}
+
+	private static void drawWandModeSample() {
+		ScaledResolution resolution = HudRegistry.getResolution();
+		HudBounds bounds = getWandModeBounds(resolution.getScaledWidth(), resolution.getScaledHeight());
+		Minecraft.getMinecraft().fontRenderer.drawStringWithShadow(getWandModeText(), bounds.x, bounds.y, 0x00CC00);
+	}
+
+	/** Higher while underwater, so it stays above the air bubbles. The dash line while flying is 2 above the feathers. */
+	private static HudBounds getFlightBarBounds(int screenWidth, int screenHeight) {
+		EntityPlayer player = Minecraft.getMinecraft().thePlayer;
+		boolean underwater = player != null && player.getAir() < 300;
+		int height = underwater ? ConfigHandler.flightBarBreathHeight : ConfigHandler.flightBarHeight;
+		return new HudBounds(screenWidth / 2 + 10, screenHeight - height - 2, FLIGHT_BAR_WIDTH, 11);
+	}
+
+	private static HudBounds getWandModeBounds(int screenWidth, int screenHeight) {
+		int width = Minecraft.getMinecraft().fontRenderer.getStringWidth(getWandModeText());
+		return new HudBounds(screenWidth / 2 - width / 2, screenHeight - 70, width, 9);
+	}
+
+	/** The held wand's mode while it is shown, otherwise the sample's. */
+	private static String getWandModeText() {
+		EntityPlayer player = Minecraft.getMinecraft().thePlayer;
+		ItemStack stack = player == null ? null : player.getCurrentEquippedItem();
+		if(WAND_MODE.isCurrentlyShowing() && stack != null && stack.getItem() == ModItems.twigWand)
+			return StatCollector.translateToLocal(ItemTwigWand.getModeString(stack));
+		return StatCollector.translateToLocal("botaniamisc.wandMode.function");
+	}
+
+	/** Three lines right of the corporea index icon, in two dark boxes. */
+	private static HudBounds getCorporeaHintBounds(int screenWidth, int screenHeight) {
+		FontRenderer font = Minecraft.getMinecraft().fontRenderer;
+		int textWidth = 0;
+		for(int i = 0; i < 3; i++)
+			textWidth = Math.max(textWidth, font.getStringWidth(StatCollector.translateToLocal("botaniamisc.nearIndex" + i)));
+		int width = textWidth + 20;
+		int x = screenWidth - width - 20;
+		int y = screenHeight - 60;
+		return new HudBounds(x - 6, y - 6, width + 12, 43);
+	}
+}
