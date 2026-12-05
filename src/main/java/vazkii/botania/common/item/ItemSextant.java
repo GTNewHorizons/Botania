@@ -129,12 +129,6 @@ public class ItemSextant extends ItemMod {
 		return MathHelper.pointDistancePlane(source.x, source.z, lookVec.x, lookVec.z);
 	}
 
-	@SideOnly(Side.CLIENT)
-	public static void renderHUD(ScaledResolution resolution, EntityPlayer player, ItemStack stack) {
-		if(isShowingRadius(player, stack))
-			renderRadius(resolution, calculateRadius(stack, player));
-	}
-
 	/** After 10 ticks of use. */
 	public static boolean isShowingRadius(EntityPlayer player, ItemStack stack) {
 		ItemStack onUse = player.getItemInUse();

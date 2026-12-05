@@ -78,13 +78,6 @@ public class ItemMonocle extends ItemBauble implements IBurstViewerBauble, ICosm
 		}
 	}
 
-	@SideOnly(Side.CLIENT)
-	public static void renderHUD(ScaledResolution resolution, EntityPlayer player) {
-		HudInfo info = getHudInfo(player);
-		if(info != null)
-			renderHUD(resolution, info);
-	}
-
 	/** Null unless looking at redstone wire, a repeater or a comparator. */
 	@SideOnly(Side.CLIENT)
 	public static HudInfo getHudInfo(EntityPlayer player) {

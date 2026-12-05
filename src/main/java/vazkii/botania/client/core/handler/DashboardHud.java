@@ -500,9 +500,11 @@ public final class DashboardHud {
 		int centerY = screenHeight / 2;
 		Area area = new Area().addCenteredText(centerX, centerY - 4, "" + (int) radius);
 		if(radius > 0) {
-			// Drawn 4 further out, with a 3 pixel wide line
-			int outer = (int) Math.ceil(radius + 4) + 2;
-			area.add(centerX - outer, centerY - outer, outer * 2, outer * 2);
+			// Drawn 4 further out, with a 3 pixel wide line. Botania does not limit the radius, so keep it on screen
+			int outer = (int) Math.min(Math.ceil(radius + 4) + 2, screenWidth + screenHeight);
+			int left = Math.max(0, centerX - outer);
+			int top = Math.max(0, centerY - outer);
+			area.add(left, top, Math.min(screenWidth, centerX + outer) - left, Math.min(screenHeight, centerY + outer) - top);
 		}
 		return area.toBounds();
 	}

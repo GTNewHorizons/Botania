@@ -178,13 +178,16 @@ public final class HUDHandler {
 
 			if(equippedStack != null && equippedStack.getItem() instanceof ItemCraftingHalo) {
 				profiler.startSection("craftingHalo");
-				ItemCraftingHalo.renderHUD(event.resolution, mc.thePlayer, equippedStack);
+				ItemCraftingHalo.HudInfo haloInfo = ItemCraftingHalo.getHudInfo(mc.thePlayer, equippedStack);
+				renderWithDashboard(() -> DashboardHud.beginCraftingHalo(event.resolution, haloInfo), () -> ItemCraftingHalo.renderHUD(event.resolution, haloInfo));
 				profiler.endSection();
 			}
 
-			if(equippedStack != null && equippedStack.getItem() instanceof ItemSextant) {
+			if(equippedStack != null && equippedStack.getItem() instanceof ItemSextant && ItemSextant.isShowingRadius(mc.thePlayer, equippedStack)) {
 				profiler.startSection("sextant");
-				ItemSextant.renderHUD(event.resolution, mc.thePlayer, equippedStack);
+				// Also spawns the wisp at the center, so it runs even while the element is hidden
+				double radius = ItemSextant.calculateRadius(equippedStack, mc.thePlayer);
+				renderWithDashboard(() -> DashboardHud.beginSextant(event.resolution, radius), () -> ItemSextant.renderRadius(event.resolution, radius));
 				profiler.endSection();
 			}
 
@@ -199,7 +202,9 @@ public final class HUDHandler {
 
 			if(ItemMonocle.hasMonocle(baubles)) {
 				profiler.startSection("monocle");
-				ItemMonocle.renderHUD(event.resolution, player);
+				ItemMonocle.HudInfo monocleInfo = ItemMonocle.getHudInfo(player);
+				if(monocleInfo != null)
+					renderWithDashboard(() -> DashboardHud.beginMonocle(event.resolution), () -> ItemMonocle.renderHUD(event.resolution, monocleInfo));
 				profiler.endSection();
 			}
 

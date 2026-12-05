@@ -554,11 +554,6 @@ public class ItemCraftingHalo extends ItemMod implements ICraftAchievement {
 	}
 
 	@SideOnly(Side.CLIENT)
-	public static void renderHUD(ScaledResolution resolution, EntityPlayer player, ItemStack stack) {
-		renderHUD(resolution, getHudInfo(player, stack));
-	}
-
-	@SideOnly(Side.CLIENT)
 	public static void renderHUD(ScaledResolution resolution, HudInfo info) {
 		Minecraft mc = Minecraft.getMinecraft();
 		GL11.glEnable(GL11.GL_BLEND);
