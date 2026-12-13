@@ -45,7 +45,9 @@ public final class DashboardHud {
 		sampleTiara = new ItemStack(ModItems.flightTiara);
 
 		setSample(MANA_BAR, () -> HUDHandler.renderManaInvBar(HudRegistry.getResolution(), HUDHandler.MANA_INV_BAR_WIDTH));
-		MANA_BAR.setPreviewOnTop();
+		MANA_BAR.setPreviewOnTop()
+			.setAttachedByDefault("minecraft:experience")
+			.setLockedByDefault();
 		setSample(FLIGHT_BAR, () -> HUDHandler.drawFlightBar(HudRegistry.getResolution(), Minecraft.getMinecraft().thePlayer, sampleTiara));
 		setSample(BOSS_BAR, DashboardHud::drawBossBarSample);
 
