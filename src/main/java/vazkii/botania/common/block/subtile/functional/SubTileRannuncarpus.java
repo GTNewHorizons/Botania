@@ -161,16 +161,12 @@ public class SubTileRannuncarpus extends SubTileFunctional {
 		return true;
 	}
 
-	public ItemStack getFilterStack() {
-		BlockData filter = getUnderlyingBlock();
-		return new ItemStack(Item.getItemFromBlock(filter.block), 1, filter.meta);
-	}
-
 	@Override
 	public void renderHUD(Minecraft mc, ScaledResolution res) {
 		super.renderHUD(mc, res);
 
-		ItemStack recieverStack = getFilterStack();
+		BlockData filter = getUnderlyingBlock();
+		ItemStack recieverStack = new ItemStack(Item.getItemFromBlock(filter.block), 1, filter.meta);
 		int color = getColor();
 
 		GL11.glEnable(GL11.GL_BLEND);

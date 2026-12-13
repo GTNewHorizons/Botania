@@ -158,21 +158,15 @@ public class TileHourglass extends TileSimpleInventory {
 			String timeStr = StringUtils.ticksToElapsedTime(time);
 			mc.fontRenderer.drawStringWithShadow(timeStr, x + 20, y, getColor());
 
-			String status = getHudStatus();
+			String status = "";
+			if(lock)
+				status = "locked";
+			if(!move)
+				status = status.isEmpty() ? "stopped" : "lockedStopped";
 			if(!status.isEmpty())
-				mc.fontRenderer.drawStringWithShadow(status, x + 20, y + 12, getColor());
+				mc.fontRenderer.drawStringWithShadow(StatCollector.translateToLocal("botaniamisc." + status), x + 20, y + 12, getColor());
 		}
 
-	}
-
-	/** Empty while running unlocked. */
-	public String getHudStatus() {
-		String status = "";
-		if(lock)
-			status = "locked";
-		if(!move)
-			status = status.isEmpty() ? "stopped" : "lockedStopped";
-		return status.isEmpty() ? "" : StatCollector.translateToLocal("botaniamisc." + status);
 	}
 
 	@Override
