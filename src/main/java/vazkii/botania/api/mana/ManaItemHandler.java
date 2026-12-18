@@ -183,7 +183,8 @@ public final class ManaItemHandler {
 		if(baublesInv != null)
 			size += baublesInv.getSizeInventory();
 
-		for(int i = 0; i < size; i++) {
+		int remaining = manaToSend;
+		for(int i = 0; i < size && remaining > 0; i++) {
 			boolean useBaubles = i >= invSize;
 			IInventory inv = useBaubles ? baublesInv : mainInv;
 			int slot = i - (useBaubles ? invSize : 0);
@@ -193,21 +194,23 @@ public final class ManaItemHandler {
 
 			if(stackInSlot != null && stackInSlot.getItem() instanceof IManaItem) {
 				IManaItem manaItemSlot = (IManaItem) stackInSlot.getItem();
-				if(manaItemSlot.getMana(stackInSlot) + manaToSend <= manaItemSlot.getMaxMana(stackInSlot) && manaItemSlot.canReceiveManaFromItem(stackInSlot, stack)) {
+				int space = manaItemSlot.getMaxMana(stackInSlot) - manaItemSlot.getMana(stackInSlot);
+				if(space > 0 && manaItemSlot.canReceiveManaFromItem(stackInSlot, stack)) {
 					if(stack.getItem() instanceof IManaItem && !((IManaItem) stack.getItem()).canExportManaToItem(stack, stackInSlot))
 						continue;
 
+					int toAdd = Math.min(remaining, space);
 					if(add)
-						manaItemSlot.addMana(stackInSlot, manaToSend);
+						manaItemSlot.addMana(stackInSlot, toAdd);
 					if(useBaubles)
 						BotaniaAPI.internalHandler.sendBaubleUpdatePacket(player, slot);
 
-					return true;
+					remaining -= toAdd;
 				}
 			}
 		}
 
-		return false;
+		return remaining == 0;
 	}
 
 	/**
