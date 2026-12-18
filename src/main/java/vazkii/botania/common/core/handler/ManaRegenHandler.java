@@ -89,7 +89,7 @@ public class ManaRegenHandler {
             }
             Item item = armorStack.getItem();
             if (item instanceof IManaGivingItem) {
-                int contribution = ((IManaGivingItem) item).getManaPerSecond(player);
+                int contribution = ((IManaGivingItem) item).getManaPerSecond(armorStack, player);
                 if (contribution > 0) {
                     totalManaPerSec += contribution;
                     if (dispatchStack == null) {
@@ -127,7 +127,7 @@ public class ManaRegenHandler {
             }
             Item item = stack.getItem();
             if (item instanceof IManaGivingItem) {
-                int contribution = ((IManaGivingItem) item).getManaPerSecond();
+                int contribution = ((IManaGivingItem) item).getManaPerSecond(stack, player);
                 if (contribution > 0) {
                     total += contribution;
                     if (firstSource == null) {

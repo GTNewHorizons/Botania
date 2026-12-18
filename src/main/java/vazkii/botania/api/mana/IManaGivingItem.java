@@ -11,6 +11,7 @@
 package vazkii.botania.api.mana;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
 /**
  * An item that implements this is an item that can give mana to other items.
  * This is used in botania for the terra shatterer to not be constantly
@@ -22,6 +23,7 @@ public interface IManaGivingItem {
      * @return Mana regenerated per second (20 ticks) while worn by the player.
      *         Return 0 if the item's condition (e.g. full armor set) isn't met.
      */
-    default int getManaPerSecond() { return 0; }
-    default int getManaPerSecond(EntityPlayer player) { return 0; }
+    default int getManaPerSecond(ItemStack stack, EntityPlayer player) {
+        return 0;
+    }
 }

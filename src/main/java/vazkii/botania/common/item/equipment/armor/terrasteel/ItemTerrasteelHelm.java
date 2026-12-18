@@ -74,7 +74,7 @@ public class ItemTerrasteelHelm extends ItemTerrasteelArmor implements IManaDisc
 	}
 
 	@Override
-	public int getManaPerSecond(EntityPlayer player) {
+	public int getManaPerSecond(ItemStack stack, EntityPlayer player) {
 		return hasArmorSet(player) ? 20 : 0;
 	}
 

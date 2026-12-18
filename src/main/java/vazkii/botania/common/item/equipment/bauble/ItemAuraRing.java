@@ -11,6 +11,7 @@
 package vazkii.botania.common.item.equipment.bauble;
 
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import vazkii.botania.api.mana.IManaGivingItem;
 import vazkii.botania.common.core.handler.ManaRegenHandler;
@@ -48,7 +49,7 @@ public class ItemAuraRing extends ItemBauble implements IManaGivingItem {
 	}
 
 	@Override
-	public int getManaPerSecond() {
+	public int getManaPerSecond(ItemStack stack, EntityPlayer player) {
 		int delay = getDelay();
 		return delay > 0 ? 20 / delay : 0;
 	}
