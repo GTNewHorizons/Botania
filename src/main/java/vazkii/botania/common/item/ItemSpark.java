@@ -27,7 +27,7 @@ import vazkii.botania.common.achievement.ModAchievements;
 import vazkii.botania.common.entity.EntitySpark;
 import vazkii.botania.common.lib.LibItemNames;
 
-public class ItemSpark extends ItemMod implements ICraftAchievement, IManaGivingItem{
+public class ItemSpark extends ItemMod implements ICraftAchievement, IManaGivingItem {
 
 	public static IIcon invIcon, worldIcon;
 
