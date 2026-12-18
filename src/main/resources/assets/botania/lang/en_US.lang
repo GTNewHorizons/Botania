@@ -211,6 +211,13 @@ botania.triggers.manaContains=Contains Mana
 botania.triggers.manaFull=Mana Full
 botania.triggers.runeAltarCanCraft=Altar Can Craft
 
+# DASHBOARD INTEGRATION
+dashboard.element.botania.mana_bar=Mana Bar
+dashboard.element.botania.mana_bar.own_settings=Botania config > manaBar.height
+dashboard.element.botania.flight_bar=Flügel Tiara Flight Bar
+dashboard.element.botania.flight_bar.own_settings=Botania config > flightBar.height / flightBarBreath.height
+dashboard.element.botania.boss_bar=Botania Boss Bar
+
 # COLORS
 botania.color0=White
 botania.color1=Orange
