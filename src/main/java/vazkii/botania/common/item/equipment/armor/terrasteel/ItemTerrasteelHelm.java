@@ -35,6 +35,7 @@ import vazkii.botania.api.item.IAncientWillContainer;
 import vazkii.botania.api.item.IBaubleRender.Helper;
 import vazkii.botania.api.mana.IManaDiscountArmor;
 import vazkii.botania.api.mana.IManaGivingItem;
+import vazkii.botania.api.mana.ManaItemHandler;
 import vazkii.botania.client.core.helper.IconHelper;
 import vazkii.botania.common.core.helper.ItemNBTHelper;
 import vazkii.botania.common.lib.LibItemNames;
@@ -70,12 +71,8 @@ public class ItemTerrasteelHelm extends ItemTerrasteelArmor implements IManaDisc
 			int food = player.getFoodStats().getFoodLevel();
 			if(food > 0 && food < 18 && player.shouldHeal() && player.ticksExisted % 80 == 0)
 				player.heal(1F);
+			ManaItemHandler.dispatchManaExact(stack, player, 1, true);
 		}
-	}
-
-	@Override
-	public int getManaPerSecond(ItemStack stack, EntityPlayer player) {
-		return hasArmorSet(player) ? 20 : 0;
 	}
 
 	@Override

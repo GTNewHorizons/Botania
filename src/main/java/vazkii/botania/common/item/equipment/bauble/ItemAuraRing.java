@@ -14,7 +14,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import vazkii.botania.api.mana.IManaGivingItem;
-import vazkii.botania.common.core.handler.ManaRegenHandler;
+import vazkii.botania.api.mana.ManaItemHandler;
 import vazkii.botania.common.lib.LibItemNames;
 
 import baubles.api.BaubleType;
@@ -29,6 +29,13 @@ public class ItemAuraRing extends ItemBauble implements IManaGivingItem {
 		this(LibItemNames.AURA_RING);
 	}
 
+	@Override
+	public void onWornTick(ItemStack stack, EntityLivingBase player) {
+		super.onWornTick(stack, player);
+		if(player instanceof EntityPlayer && player.ticksExisted % getDelay() == 0)
+			ManaItemHandler.dispatchManaExact(stack, (EntityPlayer) player, 1, true);
+	}
+
 	int getDelay() {
 		return 10;
 	}
@@ -36,21 +43,5 @@ public class ItemAuraRing extends ItemBauble implements IManaGivingItem {
 	@Override
 	public BaubleType getBaubleType(ItemStack itemstack) {
 		return BaubleType.RING;
-	}
-
-	@Override
-	public void onEquippedOrLoadedIntoWorld(ItemStack stack, EntityLivingBase player) {
-		ManaRegenHandler.markDirty(player);
-	}
-
-	@Override
-	public void onUnequipped(ItemStack stack, EntityLivingBase player) {
-		ManaRegenHandler.markDirty(player);
-	}
-
-	@Override
-	public int getManaPerSecond(ItemStack stack, EntityPlayer player) {
-		int delay = getDelay();
-		return delay > 0 ? 20 / delay : 0;
 	}
 }

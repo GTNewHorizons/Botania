@@ -12,7 +12,6 @@ package vazkii.botania.common;
 
 import vazkii.botania.common.core.handler.IMCHandler;
 import vazkii.botania.common.core.handler.ManaNetworkHandler;
-import vazkii.botania.common.core.handler.ManaRegenHandler;
 import vazkii.botania.common.core.proxy.CommonProxy;
 import vazkii.botania.common.integration.coloredlights.ILightHelper;
 import vazkii.botania.common.integration.coloredlights.LightHelperColored;
@@ -93,7 +92,6 @@ public class Botania {
 	@EventHandler
 	public void serverStopping(FMLServerStoppingEvent event) {
 		ManaNetworkHandler.instance.clear();
-		ManaRegenHandler.clearAll();
 	}
 
 	@EventHandler
