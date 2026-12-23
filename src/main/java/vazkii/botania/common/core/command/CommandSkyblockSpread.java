@@ -11,11 +11,10 @@
 package vazkii.botania.common.core.command;
 
 import net.minecraft.command.CommandBase;
-import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
+import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ChunkCoordinates;
-import net.minecraft.util.StatCollector;
 import vazkii.botania.common.core.helper.MathHelper;
 import vazkii.botania.common.world.SkyblockWorldEvents;
 
@@ -28,7 +27,7 @@ public class CommandSkyblockSpread extends CommandBase {
 
 	@Override
 	public String getCommandUsage(ICommandSender sender) {
-		return "<player> [<range>]";
+		return "botania.command.skyblock_spread.usage";
 	}
 
 	@Override
@@ -38,31 +37,23 @@ public class CommandSkyblockSpread extends CommandBase {
 
 	@Override
 	public void processCommand(ICommandSender sender, String[] args) {
-		int maxAllowed = 1000000;
-		int minAllowed = 250;
-		int minDist = 100;
+        if (args.length < 1 || args.length > 2)
+            throw new WrongUsageException("botania.command.skyblock_spread.usage");
 
-		int maxrange = 200000;
-		if(args.length == 2)
-			maxrange = parseInt(sender, args[1]);
+		final int minDist = 100;
 
-		if(maxrange > maxAllowed)
-			throw new CommandException("botaniamisc.skyblockRangeTooHigh");
-		if(maxrange < minAllowed)
-			throw new CommandException(StatCollector.translateToLocal("botaniamisc.skyblockRangeTooLow"));
+		int maxrange = args.length == 2 ? parseIntBounded(sender, args[1], 250, 1000000) : 200000;
 
-		EntityPlayer player = getPlayer(sender, args[0]);
-		if(player != null) {
-			ChunkCoordinates spawn = player.worldObj.getSpawnPoint();
-			int x, z;
+        EntityPlayer player = getPlayer(sender, args[0]);
+        ChunkCoordinates spawn = player.worldObj.getSpawnPoint();
 
-			do {
-				x = player.worldObj.rand.nextInt(maxrange) - maxrange / 2 + spawn.posX;
-				z = player.worldObj.rand.nextInt(maxrange) - maxrange / 2 + spawn.posZ;
-			} while(MathHelper.pointDistancePlane(x, z, spawn.posX, spawn.posZ) < minDist);
+        int x, z;
+        do {
+            x = player.worldObj.rand.nextInt(maxrange) - maxrange / 2 + spawn.posX;
+            z = player.worldObj.rand.nextInt(maxrange) - maxrange / 2 + spawn.posZ;
+        } while (MathHelper.pointDistancePlane(x, z, spawn.posX, spawn.posZ) < minDist);
 
-			SkyblockWorldEvents.spawnPlayer(player, x, spawn.posY, z, true);
-		}
-	}
+        SkyblockWorldEvents.spawnPlayer(player, x, spawn.posY, z, true);
+    }
 
 }

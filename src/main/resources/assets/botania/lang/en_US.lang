@@ -58,7 +58,9 @@ botaniamisc.spawnerTip=Tip: Use a Spawn Egg to change the mob
 botaniamisc.shardLevel=Shard Power %s
 botaniamisc.lexiconIndex=Lexicon Index
 botaniamisc.hasIvy=Has Timeless Ivy
-botaniamisc.shareMsg=[{"text":"%name%","color":"light_purple"},{"text":" has shared a ","color":"blue"},{"text":"Lexica Botania","color":"green","hoverEvent":{"action":"show_text","value":{"text":"You can make one using a Book and a Sapling!","color":"aqua"}}},{"text":" entry, click to see it: ","color":"blue"},{"text":"[%entryname%]","color":"green","clickEvent":{"action":"run_command","value":"/botania-open %entry%"},"hoverEvent":{"action":"show_text","value":{"text":"Click to read about this","color":"aqua"}}}]
+botaniamisc.shareMsg.new=%s has shared a %s entry, click to see it: %s
+botaniamisc.shareMsg.lexicon_tip=You can make one using a Book and a Sapling!
+botaniamisc.shareMsg.click_me=Click to read about this
 botaniamisc.noLexicon=You need a Lexica Botania in-hand to read this.
 botaniamisc.cantOpen=It doesn't seem like your Lexica Botania has this page. Perhaps it comes from an outside source...?
 botaniamisc.clickToShare=Share
@@ -132,8 +134,6 @@ botaniamisc.completed=Completed
 botaniamisc.notCompleted=Not Completed
 botaniamisc.info=Info
 botaniamisc.challengeInfo=Learn about the challenges
-botaniamisc.skyblockRangeTooLow=Invalid range, must be at least 250.
-botaniamisc.skyblockRangeTooHigh=Invalid range, can't be higher than 1000000 (1 million).
 botaniamisc.hideNotes=Hide Notes
 botaniamisc.showNotes=Show Notes
 botaniamisc.notes=Notes
@@ -156,6 +156,12 @@ botaniamisc.altarRefill1=add back the last recipe
 botaniamisc.santaweaveInfo=Manaweave, changed up for the &cs&fe&ca&fs&co&fn
 botaniamisc.enterToView=^ Press ENTER to view ^
 botaniamisc.keyCategory=Botania
+
+# COMMANDS
+botania.command.open.usage=<entry>
+botania.command.share.usage=<entry>
+botania.command.skyblock_spread.usage=<player> [<range>]
+botania.command.no_such_entry=Unknown Lexicon entry ID: %s
 
 #LOKI
 botaniamisc.toggleLoki=Ring of Loki Switch Key
