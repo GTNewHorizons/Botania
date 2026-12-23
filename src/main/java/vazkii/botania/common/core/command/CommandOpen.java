@@ -57,8 +57,8 @@ public class CommandOpen extends CommandBase {
 
     @Override
     public List<String> addTabCompletionOptions(ICommandSender sender, String[] args) {
-        if (args.length == 1) {
-            getListOfStringsFromIterableMatchingLastWord(args, lexiconEntries());
+        if (args.length <= 1) {
+            return getListOfStringsFromIterableMatchingLastWord(args, lexiconEntries());
         }
 
         return null;

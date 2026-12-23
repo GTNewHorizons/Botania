@@ -158,9 +158,9 @@ botaniamisc.enterToView=^ Press ENTER to view ^
 botaniamisc.keyCategory=Botania
 
 # COMMANDS
-botania.command.open.usage=<entry>
-botania.command.share.usage=<entry>
-botania.command.skyblock_spread.usage=<player> [<range>]
+botania.command.open.usage=/botania-open <entry>
+botania.command.share.usage=/botania-share <entry>
+botania.command.skyblock_spread.usage=/botania-skyblock-spread <player> [<range>]
 botania.command.no_such_entry=Unknown Lexicon entry ID: %s
 
 #LOKI
