@@ -11,16 +11,21 @@
 package vazkii.botania.common.core.command;
 
 import net.minecraft.command.CommandBase;
+import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.command.WrongUsageException;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.event.ClickEvent;
 import net.minecraft.event.HoverEvent;
+import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.ChatStyle;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
+import vazkii.botania.api.lexicon.ILexicon;
+import vazkii.botania.api.lexicon.LexiconEntry;
 
 import java.util.List;
 
@@ -44,15 +49,30 @@ public class CommandShare extends CommandBase {
         if (args.length != 1)
             throw new WrongUsageException("botania.command.share.usage");
 
-        final String entry = lexiconEntry(args[0]);
+        final LexiconEntry entry = lexiconEntry(args[0]);
+        if (sender instanceof EntityPlayerMP player && !player.capabilities.isCreativeMode
+            && !entry.getKnowledgeType().autoUnlock
+            && !player.canCommandSenderUseCommand(2, "botania-share")) {
+
+            ItemStack lexicon = player.getCurrentEquippedItem();
+            if (lexicon != null && lexicon.getItem() instanceof ILexicon iLexicon) {
+                if (!iLexicon.isKnowledgeUnlocked(lexicon, entry.getKnowledgeType())) {
+                    throw new CommandException("botaniamisc.cantOpen");
+                }
+            } else {
+                throw new CommandException("botaniamisc.noLexicon");
+            }
+        }
+
+        final String entryKey = entry.getUnlocalizedName();
 
         final ChatStyle aqua = new ChatStyle().setColor(EnumChatFormatting.AQUA);
 
-        final IChatComponent player = new ChatComponentText(sender.getCommandSenderName());
-        player.getChatStyle().setColor(EnumChatFormatting.LIGHT_PURPLE);
+        final IChatComponent player_text = new ChatComponentText(sender.getCommandSenderName());
+        player_text.getChatStyle().setColor(EnumChatFormatting.LIGHT_PURPLE);
 
-        final IChatComponent lexicon = new ChatComponentTranslation("item.botania:lexicon.name");
-        lexicon.getChatStyle()
+        final IChatComponent lexicon_text = new ChatComponentTranslation("item.botania:lexicon.name");
+        lexicon_text.getChatStyle()
             .setColor(EnumChatFormatting.GREEN)
             .setChatHoverEvent(new HoverEvent(
                 HoverEvent.Action.SHOW_TEXT,
@@ -60,7 +80,7 @@ public class CommandShare extends CommandBase {
                     .setChatStyle(aqua)));
 
         final IChatComponent page_link = new ChatComponentText("[")
-            .appendSibling(new ChatComponentTranslation(entry)).appendText("]");
+            .appendSibling(new ChatComponentTranslation(entryKey)).appendText("]");
         page_link.getChatStyle()
             .setColor(EnumChatFormatting.GREEN)
             .setChatHoverEvent(new HoverEvent(
@@ -69,9 +89,9 @@ public class CommandShare extends CommandBase {
                     .setChatStyle(aqua)))
             .setChatClickEvent(new ClickEvent(
                 ClickEvent.Action.RUN_COMMAND,
-                "/botania-open " + entry));
+                "/botania-open " + entryKey));
 
-        IChatComponent message = new ChatComponentTranslation("botaniamisc.shareMsg.new", player, lexicon, page_link);
+        IChatComponent message = new ChatComponentTranslation("botaniamisc.shareMsg.new", player_text, lexicon_text, page_link);
         message.getChatStyle().setColor(EnumChatFormatting.BLUE);
 
 		MinecraftServer.getServer().getConfigurationManager().sendChatMsg(message);
@@ -80,7 +100,10 @@ public class CommandShare extends CommandBase {
     @Override
     public List<String> addTabCompletionOptions(ICommandSender sender, String[] args) {
         if (args.length <= 1) {
-            return getListOfStringsFromIterableMatchingLastWord(args, lexiconEntries());
+            final boolean isOp = !(sender instanceof EntityPlayerMP player) || (player.capabilities.isCreativeMode
+                || player.canCommandSenderUseCommand(2, "botania-share"));
+            final Iterable<String> options = isOp ? lexiconEntries() : lexiconEntries(((EntityPlayerMP) sender).getCurrentEquippedItem());
+            return getListOfStringsFromIterableMatchingLastWord(args, options);
         }
 
         return null;

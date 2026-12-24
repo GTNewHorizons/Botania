@@ -18,6 +18,7 @@ import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import vazkii.botania.api.BotaniaAPI;
+import vazkii.botania.api.lexicon.ILexicon;
 import vazkii.botania.api.lexicon.LexiconEntry;
 import vazkii.botania.common.item.ItemLexicon;
 
@@ -42,9 +43,15 @@ public class CommandOpen extends CommandBase {
 
         EntityPlayerMP player = getCommandSenderAsPlayer(sender);
         ItemStack stack = player.getCurrentEquippedItem();
-        if (stack != null && stack.getItem() instanceof ItemLexicon) {
-            ItemLexicon.setForcedPage(stack, lexiconEntry(args[0]));
-            ItemLexicon.setQueueTicks(stack, 5);
+        if (stack != null && stack.getItem() instanceof ILexicon iLexicon) {
+            final LexiconEntry entry = lexiconEntry(args[0]);
+
+            if (iLexicon.isKnowledgeUnlocked(stack, entry.getKnowledgeType())) {
+                ItemLexicon.setForcedPage(stack, entry.getUnlocalizedName());
+                ItemLexicon.setQueueTicks(stack, 5);
+            } else {
+                throw new CommandException("botaniamisc.cantOpen");
+            }
         } else {
             throw new CommandException("botaniamisc.noLexicon");
         }
@@ -57,8 +64,8 @@ public class CommandOpen extends CommandBase {
 
     @Override
     public List<String> addTabCompletionOptions(ICommandSender sender, String[] args) {
-        if (args.length <= 1) {
-            return getListOfStringsFromIterableMatchingLastWord(args, lexiconEntries());
+        if (args.length <= 1 && sender instanceof EntityPlayerMP player) {
+            return getListOfStringsFromIterableMatchingLastWord(args, lexiconEntries(player.getCurrentEquippedItem()));
         }
 
         return null;
@@ -68,10 +75,22 @@ public class CommandOpen extends CommandBase {
         return Iterables.transform(BotaniaAPI.getAllEntries(), LexiconEntry::getUnlocalizedName);
     }
 
-    static String lexiconEntry(String key) {
+    static Iterable<String> lexiconEntries(ItemStack lexicon) {
+        Iterable<LexiconEntry> allEntries = BotaniaAPI.getAllEntries();
+
+        if (lexicon != null && lexicon.getItem() instanceof ILexicon iLexicon) {
+            allEntries = Iterables.filter(allEntries, e -> iLexicon.isKnowledgeUnlocked(lexicon, e.getKnowledgeType()));
+        } else {
+            allEntries = Iterables.filter(allEntries, e -> e.getKnowledgeType().autoUnlock);
+        }
+
+        return Iterables.transform(allEntries, LexiconEntry::getUnlocalizedName);
+    }
+
+    static LexiconEntry lexiconEntry(String key) {
         for (LexiconEntry e : BotaniaAPI.getAllEntries()) {
             if (e.getUnlocalizedName().equals(key)) {
-                return key;
+                return e;
             }
         }
 
