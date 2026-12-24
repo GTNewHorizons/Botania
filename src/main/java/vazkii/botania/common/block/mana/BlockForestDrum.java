@@ -17,6 +17,7 @@ import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.command.IEntitySelector;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.item.EntityItem;
@@ -128,7 +129,10 @@ public class BlockForestDrum extends BlockMod implements IManaTrigger, ILexicona
 				if(entity instanceof IShearable && ((IShearable) entity).isShearable(stack, world, (int) entity.posX, (int) entity.posY, (int) entity.posZ)) {
 					shearables.add(entity);
 				} else if(entity instanceof EntityCow cow) {
-					List<EntityItem> items = world.getEntitiesWithinAABB(EntityItem.class, entity.boundingBox.expand(0.5, 0.5, 0.5));
+					List<EntityItem> items = world.selectEntitiesWithinAABB(
+							EntityItem.class,
+							entity.boundingBox.expand(0.5, 0.5, 0.5),
+							IEntitySelector.selectAnything);
 					for(EntityItem item : items) {
 						ItemStack itemstack = item.getEntityItem();
 						if(itemstack != null && !cow.isBreedingItem(itemstack) && !world.isRemote) {
