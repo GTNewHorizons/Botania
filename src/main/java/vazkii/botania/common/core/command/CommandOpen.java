@@ -57,7 +57,12 @@ public class CommandOpen extends CommandBase {
         }
 	}
 
-	@Override
+    @Override
+    public boolean canCommandSenderUseCommand(ICommandSender sender) {
+        return sender instanceof EntityPlayerMP;
+    }
+
+    @Override
 	public int getRequiredPermissionLevel() {
 		return 0;
 	}
