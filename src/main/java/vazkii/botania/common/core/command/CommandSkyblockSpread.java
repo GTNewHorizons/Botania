@@ -14,9 +14,12 @@ import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChunkCoordinates;
 import vazkii.botania.common.core.helper.MathHelper;
 import vazkii.botania.common.world.SkyblockWorldEvents;
+
+import java.util.List;
 
 public class CommandSkyblockSpread extends CommandBase {
 
@@ -56,4 +59,17 @@ public class CommandSkyblockSpread extends CommandBase {
         SkyblockWorldEvents.spawnPlayer(player, x, spawn.posY, z, true);
     }
 
+    @Override
+    public boolean isUsernameIndex(String[] args, int index) {
+        return index == 0;
+    }
+
+    @Override
+    public List<String> addTabCompletionOptions(ICommandSender sender, String[] args) {
+        if (args.length <= 1) {
+            return getListOfStringsMatchingLastWord(args, MinecraftServer.getServer().getAllUsernames());
+        }
+
+        return null;
+    }
 }
