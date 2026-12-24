@@ -33,6 +33,7 @@ import vazkii.botania.api.BotaniaAPI;
 import vazkii.botania.api.lexicon.ITwoNamedPage;
 import vazkii.botania.api.lexicon.LexiconEntry;
 import vazkii.botania.api.lexicon.LexiconPage;
+import vazkii.botania.client.integration.nei.IMCForNEI;
 import vazkii.botania.common.Botania;
 import vazkii.botania.common.achievement.ModAchievements;
 import vazkii.botania.common.block.ModBlocks;
@@ -128,6 +129,10 @@ public class CommonProxy {
 			new WorldTypeSkyblock();
 
 		LexiconData.preInit();
+
+		if (Botania.neiLoaded) {
+			IMCForNEI.IMCSender();
+		}
 	}
 
 	public void init(FMLInitializationEvent event) {
@@ -254,6 +259,13 @@ public class CommonProxy {
 	public void setExtraReach(EntityLivingBase entity, float reach) {
 		if(entity instanceof EntityPlayerMP)
 			((EntityPlayerMP) entity).theItemInWorldManager.setBlockReachDistance(Math.max(5, ((EntityPlayerMP) entity).theItemInWorldManager.getBlockReachDistance() + reach));
+	}
+
+	/**
+	 * Sets (instead of adds to) the extra reach of the client player. No-op on the server.
+	 */
+	public void setClientExtraReach(EntityLivingBase entity, float reach) {
+		// NO-OP
 	}
 
 	public boolean openWikiPage(World world, Block block, MovingObjectPosition pos) {
