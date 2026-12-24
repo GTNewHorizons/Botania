@@ -13,7 +13,9 @@ package vazkii.botania.common.block.mana;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
+import com.mojang.authlib.GameProfile;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
@@ -46,9 +48,10 @@ import cpw.mods.fml.common.registry.GameRegistry;
 
 public class BlockForestDrum extends BlockMod implements IManaTrigger, ILexiconable {
 
-	IIcon iconBases, iconFaces;
-	IIcon iconBasesA, iconFacesA;
-	IIcon iconBasesB, iconFacesB;
+	private static IIcon iconBases, iconFaces;
+	private static IIcon iconBasesA, iconFacesA;
+	private static IIcon iconBasesB, iconFacesB;
+	private static final GameProfile FAKEPLAYER = new GameProfile(UUID.fromString("deadbeef-1337-1337-1337-012345678901"), "[Botania]");
 
 	public BlockForestDrum() {
 		super(Material.wood);
@@ -124,7 +127,7 @@ public class BlockForestDrum extends BlockMod implements IManaTrigger, ILexicona
 			List<EntityLiving> shearables = new ArrayList<>();
 			ItemStack stack = new ItemStack(this, 1, 1);
 
-			FakePlayer milker = FakePlayerFactory.getMinecraft((WorldServer) world);
+			FakePlayer milker = FakePlayerFactory.get((WorldServer) world, FAKEPLAYER);
 			for(EntityLiving entity : entities) {
 				if(entity instanceof IShearable && ((IShearable) entity).isShearable(stack, world, (int) entity.posX, (int) entity.posY, (int) entity.posZ)) {
 					shearables.add(entity);
