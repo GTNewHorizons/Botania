@@ -69,6 +69,7 @@ public class Botania {
 		lightHelper = coloredLightsLoaded ? new LightHelperColored() : new LightHelperVanilla();
 		proxy.preInit(event);
 	}
+
 	@EventHandler
 	public void init(FMLInitializationEvent event) {
 		proxy.init(event);
@@ -98,9 +99,4 @@ public class Botania {
 	public void handleIMC(FMLInterModComms.IMCEvent event) {
 		IMCHandler.processMessages(event.getMessages());
 	}
-
-	/*@EventHandler
-	public void missingMappings(FMLMissingMappingsEvent event) {
-		AliasHandler.onMissingMappings(event);
-	}*/
 }
