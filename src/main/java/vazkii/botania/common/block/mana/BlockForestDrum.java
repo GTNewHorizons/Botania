@@ -128,7 +128,7 @@ public class BlockForestDrum extends BlockMod implements IManaTrigger, ILexicona
 				if(entity instanceof IShearable && ((IShearable) entity).isShearable(stack, world, (int) entity.posX, (int) entity.posY, (int) entity.posZ)) {
 					shearables.add(entity);
 				} else if(entity instanceof EntityCow cow) {
-					List<EntityItem> items = world.getEntitiesWithinAABB(EntityItem.class, entity.boundingBox.copy().expand(0.5, 0.5, 0.5));
+					List<EntityItem> items = world.getEntitiesWithinAABB(EntityItem.class, entity.boundingBox.expand(0.5, 0.5, 0.5));
 					for(EntityItem item : items) {
 						ItemStack itemstack = item.getEntityItem();
 						if(itemstack != null && !cow.isBreedingItem(itemstack) && !world.isRemote) {
