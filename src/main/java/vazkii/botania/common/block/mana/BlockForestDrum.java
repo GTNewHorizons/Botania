@@ -138,26 +138,23 @@ public class BlockForestDrum extends BlockMod implements IManaTrigger, ILexicona
 							IEntitySelector.selectAnything);
 					for(EntityItem item : items) {
 						ItemStack itemstack = item.getEntityItem();
-						if(itemstack != null && !cow.isBreedingItem(itemstack) && !world.isRemote) {
-							while(itemstack.stackSize > 0) {
-								ItemStack copy = itemstack.copy();
-								copy.stackSize = 1;
-								milker.inventory.mainInventory[0] = copy;
-								cow.interact(milker);
-                                if (milker.inventory.mainInventory[0] == null) {
-									itemstack.stackSize--;
-                                    break;
-                                } else if (milker.inventory.mainInventory[0].getItem() == itemstack.getItem()) {
-                                    break;
-                                }
-								EntityItem ent = entity.entityDropItem(milker.inventory.mainInventory[0], 1.0F);
-								ent.motionY += world.rand.nextFloat() * 0.05F;
-								ent.motionX += (world.rand.nextFloat() - world.rand.nextFloat()) * 0.1F;
-								ent.motionZ += (world.rand.nextFloat() - world.rand.nextFloat()) * 0.1F;
+                        if (itemstack == null || cow.isBreedingItem(itemstack) || world.isRemote) continue;
+						for (int i = itemstack.stackSize; i > 0; i--) {
+                            milker.inventory.mainInventory[0] = itemstack.splitStack(1);
+							cow.interact(milker);
+							if (milker.inventory.mainInventory[0] == null) {
+								break;
+							} else if (milker.inventory.mainInventory[0].getItem() == itemstack.getItem()) {
+								itemstack.stackSize++;
+								break;
 							}
-							if (itemstack.stackSize == 0) item.setDead();
+							EntityItem ent = entity.entityDropItem(milker.inventory.mainInventory[0], 1.0F);
+							ent.motionY += world.rand.nextFloat() * 0.05F;
+							ent.motionX += (world.rand.nextFloat() - world.rand.nextFloat()) * 0.1F;
+							ent.motionZ += (world.rand.nextFloat() - world.rand.nextFloat()) * 0.1F;
 						}
-					}
+						if (itemstack.stackSize == 0) item.setDead();
+                    }
 				}
 			}
 
