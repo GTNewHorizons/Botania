@@ -108,13 +108,13 @@ public class ItemLexicon extends ItemMod implements ILexicon, IElvenItem {
 			addStringToTooltip(String.format(StatCollector.translateToLocal(format), typesKnown.size()), infoList);
 
 			for(KnowledgeType type : typesKnown)
-				addStringToTooltip(" \u2022 " + StatCollector.translateToLocal(type.getUnlocalizedName()), infoList);
+				addStringToTooltip(" • " + StatCollector.translateToLocal(type.getUnlocalizedName()), infoList);
 
 		} else addStringToTooltip(StatCollector.translateToLocal("botaniamisc.shiftinfo"), infoList);
 	}
 
 	private void addStringToTooltip(String s, List<String> tooltip) {
-		tooltip.add(s.replaceAll("&", "\u00a7"));
+		tooltip.add(s.replaceAll("&", "§"));
 	}
 
 	public static String getEdition() {
@@ -199,7 +199,7 @@ public class ItemLexicon extends ItemMod implements ILexicon, IElvenItem {
 
 		for(LexiconEntry entry : BotaniaAPI.getAllEntries())
 			if(entry.getUnlocalizedName().equals(force))
-				if(entry != null && ((ItemLexicon) stack.getItem()).isKnowledgeUnlocked(stack, entry.getKnowledgeType()))
+				if(((ItemLexicon) stack.getItem()).isKnowledgeUnlocked(stack, entry.getKnowledgeType()))
 					return entry;
 
 		return null;
