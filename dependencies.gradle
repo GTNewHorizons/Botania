@@ -1,7 +1,7 @@
 // Add your dependencies here
 
 dependencies {
-    api('com.github.GTNewHorizons:Baubles-Expanded:2.2.21-GTNH:dev')
+    api('com.github.GTNewHorizons:Baubles-Expanded:2.3.2-GTNH:dev')
     implementation('com.github.GTNewHorizons:GTNHLib:0.11.35:dev')
 
     compileOnly('com.github.GTNewHorizons:BuildCraft:7.1.63:api') {transitive=false}
