@@ -66,7 +66,15 @@ public class LightningHandler {
 		RedStringRenderer.renderAll();
 		profiler.endStartSection("lightning");
 
-		float frame = event.partialTicks;
+		ParticleRenderDispatcher.lightningCount = 0;
+		if(!LightningBolt.boltlist.isEmpty())
+			renderBolts(event.partialTicks);
+
+		profiler.endSection();
+		profiler.endSection();
+	}
+
+	private void renderBolts(float frame) {
 		TextureManager render = Minecraft.getMinecraft().renderEngine;
 
 		Entity viewEntity = Minecraft.getMinecraft().renderViewEntity;
@@ -84,8 +92,6 @@ public class LightningHandler {
 		GL11.glDepthMask(false);
 		GL11.glEnable(GL11.GL_BLEND);
 		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-
-		ParticleRenderDispatcher.lightningCount = 0;
 
 		render.bindTexture(outsideResource);
 		tessellator.startDrawingQuads();
@@ -106,10 +112,6 @@ public class LightningHandler {
 
 		GL11.glTranslated(interpPosX, interpPosY, interpPosZ);
 		GL11.glPopMatrix();
-
-		profiler.endSection();
-		profiler.endSection();
-
 	}
 
 	public static void spawnLightningBolt(World world, Vector3 vectorStart, Vector3 vectorEnd, float ticksPerMeter, long seed, int colorOuter, int colorInner) {
