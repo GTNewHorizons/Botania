@@ -11,6 +11,7 @@
 package vazkii.botania.client.core.handler;
 
 import java.awt.Color;
+import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
@@ -41,8 +42,21 @@ public final class BoundTileRenderer {
 		return Color.HSBtoRGB(ClientTickHandler.ticksInGame % 200 / 200F, 0.6F, 1F);
 	}
 
+	private final List<ItemStack> renderedStacks = new ArrayList<>();
+
 	@SubscribeEvent
 	public void onWorldRenderLast(RenderWorldLastEvent event) {
+		EntityPlayer player = Minecraft.getMinecraft().thePlayer;
+		ItemStack stack = player.getCurrentEquippedItem();
+		ChunkCoordinates binding = stack != null && stack.getItem() instanceof ICoordBoundItem boundItem ? boundItem.getBinding(stack) : null;
+
+		renderedStacks.clear();
+		addRenderedStacks(player.inventory);
+		addRenderedStacks(BotaniaAPI.internalHandler.getBaublesInventory(player));
+
+		if(binding == null && renderedStacks.isEmpty())
+			return;
+
 		GL11.glPushMatrix();
 		GL11.glPushAttrib(GL11.GL_LIGHTING);
 		GL11.glDisable(GL11.GL_DEPTH_TEST);
@@ -52,29 +66,12 @@ public final class BoundTileRenderer {
 
 		Tessellator.renderingWorldRenderer = false;
 
-		EntityPlayer player = Minecraft.getMinecraft().thePlayer;
-		ItemStack stack = player.getCurrentEquippedItem();
 		int color = getWireframeColor();
-		if(stack != null && stack.getItem() instanceof ICoordBoundItem) {
-			ChunkCoordinates coords = ((ICoordBoundItem) stack.getItem()).getBinding(stack);
-			if(coords != null)
-				renderBlockOutlineAt(coords, color);
-		}
+		if(binding != null)
+			renderBlockOutlineAt(binding, color);
 
-		IInventory mainInv = player.inventory;
-		IInventory baublesInv = BotaniaAPI.internalHandler.getBaublesInventory(player);
-
-		int invSize = mainInv.getSizeInventory();
-		int size = invSize;
-		if(baublesInv != null)
-			size += baublesInv.getSizeInventory();
-
-		for(int i = 0; i < size; i++) {
-			boolean useBaubles = i >= invSize;
-			IInventory inv = useBaubles ? baublesInv : mainInv;
-			ItemStack stackInSlot = inv.getStackInSlot(i - (useBaubles ? invSize : 0));
-
-			if(stackInSlot != null && stackInSlot.getItem() instanceof IWireframeCoordinateListProvider) {
+		for(ItemStack stackInSlot : renderedStacks) {
+			if(stackInSlot.getItem() instanceof IWireframeCoordinateListProvider) {
 				IWireframeCoordinateListProvider provider = (IWireframeCoordinateListProvider) stackInSlot.getItem();
 				List<ChunkCoordinates> coordsList = provider.getWireframesToDraw(player, stackInSlot);
 				if(coordsList != null)
@@ -87,7 +84,7 @@ public final class BoundTileRenderer {
 						renderBlockOutlineAt(coords, color, 5F);
 				}
 			}
-			if(stackInSlot != null && stackInSlot.getItem() instanceof IInWorldRenderable) {
+			if(stackInSlot.getItem() instanceof IInWorldRenderable) {
 				IInWorldRenderable provider = (IInWorldRenderable) stackInSlot.getItem();
 				provider.renderInWorld(player,stackInSlot);
 			}
@@ -99,6 +96,17 @@ public final class BoundTileRenderer {
 		GL11.glDisable(GL11.GL_BLEND);
 		GL11.glPopAttrib();
 		GL11.glPopMatrix();
+	}
+
+	private void addRenderedStacks(IInventory inv) {
+		if(inv == null)
+			return;
+
+		for(int i = 0; i < inv.getSizeInventory(); i++) {
+			ItemStack stack = inv.getStackInSlot(i);
+			if(stack != null && (stack.getItem() instanceof IWireframeCoordinateListProvider || stack.getItem() instanceof IInWorldRenderable))
+				renderedStacks.add(stack);
+		}
 	}
 
 	private void renderBlockOutlineAt(ChunkCoordinates pos, int color) {

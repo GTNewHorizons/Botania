@@ -66,6 +66,13 @@ public class LightningHandler {
 		RedStringRenderer.renderAll();
 		profiler.endStartSection("lightning");
 
+		ParticleRenderDispatcher.lightningCount = 0;
+		if(LightningBolt.boltlist.isEmpty()) {
+			profiler.endSection();
+			profiler.endSection();
+			return;
+		}
+
 		float frame = event.partialTicks;
 		TextureManager render = Minecraft.getMinecraft().renderEngine;
 
@@ -84,8 +91,6 @@ public class LightningHandler {
 		GL11.glDepthMask(false);
 		GL11.glEnable(GL11.GL_BLEND);
 		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-
-		ParticleRenderDispatcher.lightningCount = 0;
 
 		render.bindTexture(outsideResource);
 		tessellator.startDrawingQuads();
