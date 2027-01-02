@@ -890,6 +890,12 @@ public class EntityDoppleganger extends EntityCreature implements IBotaniaBossWi
 	@Override
 	@SideOnly(Side.CLIENT)
 	public void bossBarRenderCallback(ScaledResolution res, int x, int y) {
+		renderPlayerCount(x, y, getPlayerCount());
+	}
+
+	/** The skull with the player count, bottom right of the bar at x, y. */
+	@SideOnly(Side.CLIENT)
+	public static void renderPlayerCount(int x, int y, int playerCount) {
 		GL11.glPushMatrix();
 		int px = x + 160;
 		int py = y + 12;
@@ -905,7 +911,7 @@ public class EntityDoppleganger extends EntityCreature implements IBotaniaBossWi
 
 		boolean unicode = mc.fontRenderer.getUnicodeFlag();
 		mc.fontRenderer.setUnicodeFlag(true);
-		mc.fontRenderer.drawStringWithShadow("" + getPlayerCount(), px + 15, py + 4, 0xFFFFFF);
+		mc.fontRenderer.drawStringWithShadow("" + playerCount, px + 15, py + 4, 0xFFFFFF);
 		mc.fontRenderer.setUnicodeFlag(unicode);
 		GL11.glPopMatrix();
 	}
