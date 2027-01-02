@@ -61,7 +61,11 @@ public class WrappedIInventory extends WrappedInventoryBase{
 					ItemStack copy = stackAt.copy();
 					if(rem < copy.stackSize)
 						copy.stackSize = rem;
-					stacks.add(copy);
+					if(doit) {
+						stacks.addAll(breakDownBigStack(copy));
+					} else {
+						stacks.add(copy);
+					}
 				}
 
 				request.foundItems += stackAt.stackSize;

@@ -43,9 +43,11 @@ public abstract class WrappedInventoryBase implements IWrappedInventory {
 				stacks.add(fullStack.copy());
 			}
 		}
-		ItemStack lastStack = stack.copy();
-		lastStack.stackSize = lastStackSize;
-		stacks.add(lastStack);
+		if(lastStackSize > 0) {
+			ItemStack lastStack = stack.copy();
+			lastStack.stackSize = lastStackSize;
+			stacks.add(lastStack);
+		}
 
 		return stacks;
 	}
